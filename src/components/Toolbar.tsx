@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as act from '../editor/actions';
-import { useStore, type EditorState } from '../editor/editorStore';
+import { PLAYBACK_SPEEDS, useStore, type EditorState } from '../editor/editorStore';
 import { newProject, openProject, saveProject } from '../editor/project';
 import { loadSoundFontFile, removeSoundFont, setSource, sound, type SoundSource } from '../editor/sound';
 import { downloadMidi, type ChannelMode } from '../midi/export';
@@ -13,6 +13,8 @@ import { BASE_DURATIONS, DURATION_LABELS, DURATION_NAMES } from '../model/durati
 import type { Song, TimeSig } from '../model/types';
 import { awareness, docStore, editor } from '../session';
 import type { PeerState } from '../sync/awareness';
+
+const SPEED_LABELS = { 1: '1×', 0.5: '½×', 0.25: '¼×' } as const;
 
 const DURATION_KEYS = {
   whole: 'W',
@@ -101,6 +103,20 @@ export function Toolbar({ song, ed, peers }: { song: Song; ed: EditorState; peer
         >
           Count-in
         </button>
+        <span className="speed" role="radiogroup" aria-label="Playback speed">
+          {PLAYBACK_SPEEDS.map((sp) => (
+            <button
+              key={sp}
+              role="radio"
+              aria-checked={ed.speed === sp}
+              className={ed.speed === sp ? 'seg active' : 'seg'}
+              onClick={() => act.setSpeed(sp)}
+              title={sp === 1 ? 'Play at full tempo' : `Practice: play at ${SPEED_LABELS[sp]} tempo (${Math.round(meta.bpm * sp)} BPM)`}
+            >
+              {SPEED_LABELS[sp]}
+            </button>
+          ))}
+        </span>
         <label className="field">
           BPM
           <CommitInput

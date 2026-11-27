@@ -17,6 +17,10 @@ export interface ArrangeSelection {
 /** Row lengths the timeline can be set to (zoom in = fewer bars per row). */
 export const BARS_PER_ROW = [0.25, 0.5, 1, 2, 4, 8];
 
+/** Playback speeds, as a fraction of the song's tempo (slower for practice). */
+export const PLAYBACK_SPEEDS = [1, 0.5, 0.25] as const;
+export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number];
+
 export type EntrySurface = 'fretboard' | 'piano';
 
 /** Local, per-user UI state. Never synced or persisted with the document. */
@@ -44,6 +48,8 @@ export interface EditorState {
   midiMode: ChannelMode;
   /** Play a bar of metronome clicks before playback starts. */
   countIn: boolean;
+  /** Playback plays at this fraction of the song's tempo. A local listening choice; the song's BPM is unchanged. */
+  speed: PlaybackSpeed;
   /** The count-in beat being clicked right now (1, 2, …), or null when not counting in. */
   countBeat: number | null;
   /** Tracks silenced during playback (a local listening choice, not part of the song). */

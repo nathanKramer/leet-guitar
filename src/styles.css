@@ -117,6 +117,10 @@ input.title {
   color: var(--accent-ink);
   font-weight: 600;
 }
+.speed {
+  display: flex;
+  gap: 2px;
+}
 .peers {
   margin-left: auto;
 }

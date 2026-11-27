@@ -8,7 +8,7 @@ import { pitchName } from '../model/music';
 import { trackKindFor, type Instrument } from '../model/gm';
 import { spotForPitch, type Clip } from '../model/transfer';
 import type { ID, TimeSig, Track, TrackKind } from '../model/types';
-import { BARS_PER_ROW, type EditorState, type EntrySurface } from './editorStore';
+import { BARS_PER_ROW, type EditorState, type EntrySurface, type PlaybackSpeed } from './editorStore';
 import { rowLayout } from './rows';
 import { docStore, editor, player, saveCountIn, saveEntry } from '../session';
 
@@ -364,16 +364,33 @@ export function togglePlay() {
     stop();
     return;
   }
-  editor.set({ playing: true, playhead: ed().cursor });
+  startPlayback(ed().cursor, ed().countIn);
+}
+
+function startPlayback(from: number, countIn: boolean) {
+  const s = song();
+  // Slowing down is done by playing the song at a lower tempo (the count-in slows with it).
+  const atSpeed = { ...s, meta: { ...s.meta, bpm: s.meta.bpm * ed().speed } };
+  editor.set({ playing: true, playhead: from, countBeat: null });
   player.play(
-    song(),
-    ed().cursor,
+    atSpeed,
+    from,
     // Read at scheduling time, so muting or soloing during playback takes effect straight away.
     (trackId) => !isAudible(trackId),
     (tick) => editor.set({ playhead: tick }),
     () => editor.set({ playing: false, playhead: null, countBeat: null }),
-    ed().countIn ? { onCount: (countBeat) => editor.set({ countBeat }) } : undefined,
+    countIn ? { onCount: (countBeat) => editor.set({ countBeat }) } : undefined,
   );
+}
+
+/** Change the playback speed. During playback, carries on from the playhead at the new speed. */
+export function setSpeed(speed: PlaybackSpeed) {
+  if (speed === ed().speed) return;
+  editor.set({ speed });
+  const { playing, playhead, countBeat } = ed();
+  if (!playing) return;
+  // Mid count-in, start the count again at the new speed; otherwise carry on without one.
+  startPlayback(countBeat ? ed().cursor : Math.floor(playhead ?? ed().cursor), countBeat !== null);
 }
 
 export function stop() {

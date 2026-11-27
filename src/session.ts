@@ -59,6 +59,7 @@ export const editor = createStore<EditorState>({
   rowWidth: 1000,
   midiMode: 'per-track',
   countIn: loadCountIn(),
+  speed: 1,
   countBeat: null,
   mutedTracks: [],
   soloTracks: [],
