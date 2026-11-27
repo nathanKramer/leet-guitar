@@ -3,6 +3,7 @@ import { sortedTracks } from '../model/commands';
 import { isStringed } from '../model/instruments';
 import { PPQ } from '../model/durations';
 import { meter } from '../model/meter';
+import { panChanges } from '../model/pan';
 import { ticksToSeconds } from '../model/durations';
 import {
   DRUM_CHANNEL,
@@ -111,11 +112,16 @@ export function exportMidi(song: Song, mode: ChannelMode = 'per-track'): Uint8Ar
     const pmChannel = mode === 'per-track' ? muteChannel.get(track.id) : undefined;
     if (pmChannel !== undefined) events.push({ tick: 0, order: 0, bytes: [0xc0 | pmChannel, MUTED_GUITAR_PROGRAM] });
     // Pan (CC 10) on every channel the track plays on; centre is the default, so it is only written off-centre.
-    // Volume (CC 7) likewise, only when turned down from full.
+    // Later pan changes are written at the start of their bars. Volume (CC 7) only when turned down from full.
     const trackChannelSet = new Set([...channels, ...(pmChannel !== undefined ? [pmChannel] : [])]);
     if (track.pan !== 0) {
       const pan = panValue(track.pan);
       for (const ch of trackChannelSet) events.push({ tick: 0, order: 0, bytes: [0xb0 | ch, 10, pan] });
+    }
+    for (const change of panChanges(song, track.id)) {
+      const pan = panValue(change.pan);
+      const tick = m.barStart(change.bar);
+      for (const ch of trackChannelSet) events.push({ tick, order: 0, bytes: [0xb0 | ch, 10, pan] });
     }
     if (track.volume !== 1) {
       const vol = volumeValue(track.volume);

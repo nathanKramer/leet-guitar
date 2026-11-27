@@ -9,6 +9,7 @@ import { Player } from './audio/player';
 import { createStore, type EditorState, type EntrySurface } from './editor/editorStore';
 import { DEFAULT_TRACK_ID, initDocument } from './model/commands';
 import { newId } from './model/id';
+import { meter } from './model/meter';
 import { DocumentStore } from './model/store';
 import { Awareness } from './sync/awareness';
 import { BroadcastChannelProvider } from './sync/broadcastChannel';
@@ -106,6 +107,11 @@ export const builtInEngine = new BuiltInEngine();
 export const player = new Player(builtInEngine);
 player.mix(docStore.getSong());
 docStore.subscribe(() => player.mix(docStore.getSong()));
+// Pans can change by bar, so the mix when stopped follows the cursor's bar.
+const followCursor = () => player.setCursorBar(meter(docStore.getSong()).barAt(editor.get().cursor));
+followCursor();
+editor.subscribe(followCursor);
+docStore.subscribe(followCursor);
 
 export function useSong() {
   return useSyncExternalStore(docStore.subscribe, docStore.getSong);

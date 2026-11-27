@@ -4,6 +4,8 @@ import { rowLayout } from '../editor/rows';
 import { audition, placeNote, previewNote, shiftSelection, stepTicks } from '../editor/actions';
 import { describeDuration } from '../model/durations';
 import { meter, sigLabel } from '../model/meter';
+import { panChangeId } from '../model/pan';
+import { panLabel } from './TrackList';
 import { isCymbal, laneLabel } from '../model/drums';
 import { isStringed } from '../model/instruments';
 import { visibleLanes } from '../model/lanes';
@@ -454,6 +456,9 @@ export function Timeline({ song, ed, peers }: Props) {
               {b + 1}
               {partial && <tspan className="tl-timesig">{` beat ${Math.floor((from - barStart) / m.beatTicks(b)) + 1}`}</tspan>}
               {!partial && m.changesAt(b) && <tspan className="tl-timesig">{` ${sigLabel(m.sigAt(b))}`}</tspan>}
+              {!partial && song.pans[panChangeId(ed.trackId, b)] && (
+                <tspan className="tl-pan">{` Pan ${panLabel(song.pans[panChangeId(ed.trackId, b)].pan)}`}</tspan>
+              )}
             </text>
           );
         })}

@@ -6,7 +6,7 @@
  * over a bar line keeps ringing into whatever bar now follows). Afterwards the one-note-per-lane rule is
  * applied: a note that would ring into the next note on its string, key or drum is cut short.
  *
- * Time signatures go with their bars too: a moved 7/8 bar is still 7/8 wherever it lands. A block pasted into a
+ * Time signatures and pan changes go with their bars too: a moved 7/8 bar is still 7/8 wherever it lands. A block pasted into a
  * shorter bar leaves out the notes that don't fit. Changing a time signature is different: it moves bar lines,
  * never notes (see setTimeSig).
  */
@@ -15,6 +15,7 @@ import { notePitch } from './drums';
 import { newId } from './id';
 import { isStringed } from './instruments';
 import { barSigs, meter, Meter, timeSigOps } from './meter';
+import { lastPanBar, rearrangePans } from './pan';
 import { placeClip, type Clip } from './transfer';
 import type { ID, Note, Song, TimeSig, Track } from './types';
 
@@ -87,12 +88,13 @@ function commit(song: Song, result: Note[], added: Set<ID>): Op[] {
  * Rebuild the song's bars. `place` says which bars a note starting in bar `b` ends up in: none deletes it, one
  * moves it, several make copies (the original note goes to the first). Each bar's time signature goes with it, so
  * every note still fits its bar; bars nothing lands in (inserted ones) continue the signature of the bar before.
+ * Each track's pan changes go with their bars in the same way.
  * `reach` is the furthest bar `place` treats specially.
  */
 function rearrange(song: Song, place: (bar: number) => number[], reach: number): Op[] {
   const old = meter(song);
   // Past `horizon`, bars hold no notes, share one signature and move as a block, so one of them stands for all.
-  const horizon = Math.max(usedBars(song), old.settledFrom, reach) + 1;
+  const horizon = Math.max(usedBars(song), old.settledFrom, lastPanBar(song), reach) + 1;
   const slots: (TimeSig | undefined)[] = [];
   for (let b = 0; b <= horizon; b++) for (const t of place(b)) slots[t] = old.sigAt(b);
   for (let b = 0; b < slots.length; b++) slots[b] ??= b ? slots[b - 1] : old.sigAt(0);
@@ -115,7 +117,7 @@ function rearrange(song: Song, place: (bar: number) => number[], reach: number):
       }
     });
   }
-  return [...timeSigOps(song, sigs), ...commit(song, result, added)];
+  return [...timeSigOps(song, sigs), ...rearrangePans(song, place, horizon), ...commit(song, result, added)];
 }
 
 /** Move `range` to just before bar `to`; the bars in between close up behind it. */

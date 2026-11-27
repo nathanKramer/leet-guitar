@@ -5,6 +5,7 @@ import type { ID, Note, Song } from '../model/types';
 import { audio } from './context';
 import type { SoundEngine } from './engine';
 import { meter } from '../model/meter';
+import { panAt, panChanges } from '../model/pan';
 import { countInClicks, scheduleClicks } from './metronome';
 import { NO_SPREAD, trackSpread, type Spread } from './spread';
 
@@ -36,6 +37,10 @@ export class Player {
   /** The song last mixed, so a newly selected engine starts with the same mix. */
   private song: Song | undefined;
   private spread = new Map<ID, Spread>();
+  /** The bar the editor's cursor is in, whose pans apply when stopped (previews sound as that bar would). */
+  private cursorBar = 0;
+  /** The bar playback is in, whose pans apply while playing (later pan changes are scheduled ahead). */
+  private playBar: number | null = null;
 
   constructor(engine: SoundEngine) {
     this.engine = engine;
@@ -46,14 +51,29 @@ export class Player {
     if (engine === this.engine) return;
     this.stop();
     this.engine = engine;
-    if (this.song) engine.mix(this.song, this.spread);
+    this.remix();
   }
 
   /** Keep the engine's mix (volume, pan) in step with the song, including during playback. */
   mix(song: Song) {
     this.song = song;
     this.spread = trackSpread(song);
-    this.engine.mix(song, this.spread);
+    this.remix();
+  }
+
+  /** Follow the editor's cursor, so a track's pan when stopped is its pan at the cursor's bar. */
+  setCursorBar(bar: number) {
+    if (bar === this.cursorBar) return;
+    this.cursorBar = bar;
+    if (this.playBar === null) this.remix();
+  }
+
+  private remix() {
+    const song = this.song;
+    if (!song) return;
+    const bar = this.playBar ?? this.cursorBar;
+    const pans = new Map(Object.keys(song.tracks).map((id) => [id, panAt(song, id, bar)]));
+    this.engine.mix(song, this.spread, pans);
   }
 
   preview(song: Song, trackId: ID, pitch: number, palmMute = false) {
@@ -86,6 +106,13 @@ export class Player {
     const count = countIn ? countInClicks({ ...song.meta, ...m.sigAt(m.barAt(fromTick)) }) : null;
     if (count) this.cancelClicks = scheduleClicks(count.clicks, start);
     const t0 = start + (count?.seconds ?? 0);
+    // Start at the pans of the bar playback starts in; later pan changes are scheduled as they come due.
+    this.playBar = m.barAt(fromTick);
+    this.remix();
+    const pans = Object.keys(song.tracks)
+      .flatMap((id) => panChanges(song, id).map((p) => ({ trackId: id, tick: m.barStart(p.bar), pan: p.pan })))
+      .filter((p) => p.tick > fromTick)
+      .sort((a, b) => a.tick - b.tick);
     const notes = Object.values(song.notes)
       .filter((n) => n.start >= fromTick && song.tracks[n.trackId])
       .sort((a, b) => a.start - b.start);
@@ -93,8 +120,15 @@ export class Player {
     const tickAt = (time: number) => fromTick + (time - t0) / secondsPerTick;
 
     let next = 0;
+    let nextPan = 0;
     const schedule = () => {
-      const due = dueUntil(notes, next, tickAt(ctx.currentTime + LOOKAHEAD_S));
+      const horizon = tickAt(ctx.currentTime + LOOKAHEAD_S);
+      for (; nextPan < pans.length && pans[nextPan].tick < horizon; nextPan++) {
+        const p = pans[nextPan];
+        const when = t0 + (p.tick - fromTick) * secondsPerTick + (this.spread.get(p.trackId) ?? NO_SPREAD).delay;
+        engine.schedulePan(song.tracks[p.trackId], p.pan, when);
+      }
+      const due = dueUntil(notes, next, horizon);
       for (; next < due; next++) {
         const n = notes[next];
         if (isSilenced(n.trackId)) continue;
@@ -121,6 +155,7 @@ export class Player {
         if (b !== beat) countIn!.onCount((beat = b));
       }
       const tick = Math.max(fromTick, tickAt(now));
+      this.playBar = m.barAt(tick);
       if (now >= t0 && tick >= endTick) {
         this.finish();
         return;
@@ -135,6 +170,7 @@ export class Player {
   private finish() {
     const cb = this.onEnd;
     this.halt();
+    this.remix();
     cb?.();
   }
 
@@ -142,11 +178,15 @@ export class Player {
   stop() {
     const wasActive = this.active;
     this.halt();
-    if (wasActive) this.engine.stopAll();
+    if (wasActive) {
+      this.engine.stopAll();
+      this.remix();
+    }
   }
 
   private halt() {
     this.active = false;
+    this.playBar = null;
     this.cancelClicks?.();
     this.cancelClicks = undefined;
     cancelAnimationFrame(this.raf);

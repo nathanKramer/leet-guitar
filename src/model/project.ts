@@ -2,15 +2,16 @@
  * Project files: the whole song as plain JSON (`.leetguitar`).
  *
  * A project keeps everything MIDI can't: track kinds, tunings, strings and frets, fret counts, instrument
- * choices and pan. It stores the song itself, not the CRDT state, so files are small, readable and diffable; opening one
+ * choices and pan (including pan changes by bar). It stores the song itself, not the CRDT state, so files are small, readable and diffable; opening one
  * replaces the current document's contents as a single (undoable) edit that syncs to collaborators.
  */
 import { ZERO_STAMP, type Op } from './crdt';
 import { newId } from './id';
-import { BEAT_UNITS, clampPan, clampVolume, DEFAULT_META, MAX_BEATS_PER_BAR, META_ID, readPattern, readTimeSig } from './materialize';
+import { BEAT_UNITS, clampPan, clampVolume, DEFAULT_META, MAX_BEATS_PER_BAR, META_ID, readPanChange, readPattern, readTimeSig } from './materialize';
+import { panChangeId } from './pan';
 import { timeSigId } from './meter';
 import { newTrack, sortedPatterns, sortedTracks } from './commands';
-import type { ID, Note, Pattern, Song, SongMeta, TimeSigChange, Track, TrackKind } from './types';
+import type { ID, Note, PanChange, Pattern, Song, SongMeta, TimeSigChange, Track, TrackKind } from './types';
 
 export const PROJECT_FORMAT = 'leet-guitar';
 export const PROJECT_VERSION = 1;
@@ -26,6 +27,8 @@ export interface ProjectFile {
   patterns?: Pattern[];
   /** Time signature changes after the first bar (absent if there are none). */
   timeSigs?: TimeSigChange[];
+  /** Pan changes after each track's first bar (absent if there are none). */
+  pans?: PanChange[];
 }
 
 export function serializeProject(song: Song): string {
@@ -36,6 +39,9 @@ export function serializeProject(song: Song): string {
     .sort((a, b) => order.get(a.trackId)! - order.get(b.trackId)! || a.start - b.start || a.string - b.string);
   const patterns = sortedPatterns(song);
   const timeSigs = Object.values(song.timeSigs).sort((a, b) => a.bar - b.bar);
+  const pans = Object.values(song.pans)
+    .filter((p) => order.has(p.trackId))
+    .sort((a, b) => order.get(a.trackId)! - order.get(b.trackId)! || a.bar - b.bar);
   const file: ProjectFile = {
     format: PROJECT_FORMAT,
     version: PROJECT_VERSION,
@@ -44,10 +50,11 @@ export function serializeProject(song: Song): string {
     notes,
     ...(patterns.length && { patterns }),
     ...(timeSigs.length && { timeSigs }),
+    ...(pans.length && { pans }),
   };
   // One note per line: readable, and diffs well under version control.
   return JSON.stringify(file, null, 2)
-    .replace(/\{\s+("(?:id|pitch|bar)": [^{}\[\]]*?)\s+\}/g, (_, body: string) => `{ ${body.replace(/,\s+/g, ', ')} }`)
+    .replace(/\{\s+("(?:id|pitch|bar|trackId)": [^{}\[\]]*?)\s+\}/g, (_, body: string) => `{ ${body.replace(/,\s+/g, ', ')} }`)
     .replace(/\[\s+([\d,\s]+?)\s+\]/g, (_, nums: string) => `[${nums.replace(/,\s+/g, ', ')}]`);
 }
 
@@ -57,6 +64,7 @@ export interface ParsedProject {
   notes: Note[];
   patterns: Pattern[];
   timeSigs: TimeSigChange[];
+  pans: PanChange[];
   /** Notes left out because they were malformed or referred to a missing track or string. */
   skipped: number;
 }
@@ -143,7 +151,14 @@ export function parseProject(text: string): ParsedProject {
     const sig = isObj(t) && readTimeSig({ fields: t, stamps: {}, alive: true, aliveStamp: ZERO_STAMP });
     if (sig && !timeSigs.some((x) => x.bar === sig.bar)) timeSigs.push(sig);
   }
-  return { meta, tracks, notes, patterns, timeSigs, skipped: rawNotes.length - notes.length };
+  const pans: PanChange[] = [];
+  for (const p of Array.isArray(data.pans) ? data.pans : []) {
+    const change = isObj(p) && readPanChange({ fields: p, stamps: {}, alive: true, aliveStamp: ZERO_STAMP });
+    if (change && byId.has(change.trackId) && !pans.some((x) => x.trackId === change.trackId && x.bar === change.bar)) {
+      pans.push(change);
+    }
+  }
+  return { meta, tracks, notes, patterns, timeSigs, pans, skipped: rawNotes.length - notes.length };
 }
 
 /**
@@ -167,12 +182,17 @@ export function openProjectOps(song: Song, project: ParsedProject): { ops: Op[];
     ops.push({ t: 'put', coll: 'patterns', id: newId(), value: { ...fields } });
   }
   for (const t of project.timeSigs) ops.push({ t: 'put', coll: 'timeSigs', id: timeSigId(t.bar), value: { ...t } });
+  for (const p of project.pans) {
+    const trackId = trackIds.get(p.trackId)!;
+    ops.push({ t: 'put', coll: 'pans', id: panChangeId(trackId, p.bar), value: { ...p, trackId } });
+  }
   return { ops, firstTrackId: trackIds.get(project.tracks[0].id)! };
 }
 
-/** Ops that delete every track, note, pattern and time signature change in `song`. */
+/** Ops that delete every track, note, pattern, time signature change and pan change in `song`. */
 function clearOps(song: Song): Op[] {
   return [
+    ...Object.keys(song.pans).map((id): Op => ({ t: 'del', coll: 'pans', id })),
     ...Object.keys(song.timeSigs).map((id): Op => ({ t: 'del', coll: 'timeSigs', id })),
     ...Object.keys(song.patterns).map((id): Op => ({ t: 'del', coll: 'patterns', id })),
     ...Object.keys(song.notes).map((id): Op => ({ t: 'del', coll: 'notes', id })),

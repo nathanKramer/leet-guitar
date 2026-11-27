@@ -93,6 +93,12 @@ npm run build
   heard as one sound in the centre, so in playback each panned track is played slightly differently, like a
   separate take: a few milliseconds later, a few cents off, and (with the built-in synth) with its own pluck.
   MIDI export is left exact.
+  - **Pan by bar**: pan can change partway through a track. Put the cursor in a bar (in the arrangement, select
+    it) and press **+** beside the slider to start a new pan there; it holds until the track's next change. The
+    slider sets the pan for the stretch the cursor's bar is in (its label says which bars), **×** removes the
+    change that starts at the cursor's bar, and the timeline's bar numbers show each change (e.g. "5 Pan L 40").
+    Changes go with their bars when bars are moved, repeated, inserted or removed, and are exported to MIDI as
+    CC 10 at the start of their bar.
 - **Tunings**: the tuning button on the selected guitar or bass track (e.g. **E Std**) opens presets — 6-string
   (Standard, E♭/D/C/B Standard, Drop D/C/B, DADGAD, Open G, Open D), 7-string (Standard B, Drop A, A Standard) and
   bass (Standard, Drop D, D Standard, 5-string B) — or set each string a semitone at a time and add or remove a low

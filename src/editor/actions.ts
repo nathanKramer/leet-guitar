@@ -3,6 +3,7 @@ import * as cmd from '../model/commands';
 import { setTimeSig as setBarsTimeSig } from '../model/arrange';
 import { durationTicks, type BaseDuration } from '../model/durations';
 import { meter } from '../model/meter';
+import * as pans from '../model/pan';
 import { isStringed, TRACK_KINDS } from '../model/instruments';
 import { pitchName } from '../model/music';
 import { trackKindFor, type Instrument } from '../model/gm';
@@ -441,10 +442,29 @@ export function setInstrument(trackId: ID, instrument: Instrument, oldName: stri
   docStore.transact(ops);
 }
 
-/** Set a track's stereo position (-1 left to 1 right). A slider drag makes one undo step. */
+/** The bar the cursor is in (in the arrangement, the first selected bar), where pan edits apply. */
+export const cursorBar = () => meter(song()).barAt(ed().cursor);
+
+/**
+ * Set a track's stereo position (-1 left to 1 right) at the cursor's bar: the pan from the last change before it
+ * (or the whole track, if it has no changes) up to the next change. A slider drag makes one undo step.
+ */
 export function setPan(trackId: ID, pan: number) {
   if (!song().tracks[trackId]) return;
-  docStore.transact(cmd.setTrackPan(trackId, pan), { coalesce: `pan:${trackId}` });
+  const bar = cursorBar();
+  const from = pans.panStart(song(), trackId, bar);
+  docStore.transact(pans.setPanAt(song(), trackId, bar, pan), { coalesce: `pan:${trackId}:${from}` });
+}
+
+/** Start a new pan for a track at the cursor's bar, which then holds until the track's next change. */
+export function addPanChange(trackId: ID) {
+  if (!song().tracks[trackId]) return;
+  docStore.transact(pans.addPanChange(song(), trackId, cursorBar()));
+}
+
+/** Remove a track's pan change at `bar`, so the pan before it carries on. */
+export function removePanChange(trackId: ID, bar: number) {
+  docStore.transact(pans.removePanChange(song(), trackId, bar));
 }
 
 /** Set a track's mixer level (0 to 1). A slider drag makes one undo step. */

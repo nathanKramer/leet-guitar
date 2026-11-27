@@ -6,6 +6,8 @@ import { sound } from '../editor/sound';
 import { sortedTracks } from '../model/commands';
 import { familyOf, groupByFamily, type Instrument } from '../model/gm';
 import { instrumentChoices, isStringed } from '../model/instruments';
+import { meter } from '../model/meter';
+import { panAt, panChanges, panStart } from '../model/pan';
 import { tuningLabel } from '../model/tunings';
 import type { Song, Track, TrackKind } from '../model/types';
 import { AddTrackMenu } from './InstrumentPicker';
@@ -69,23 +71,61 @@ export function panLabel(pan: number): string {
   return amount === 0 ? 'C' : `${pan < 0 ? 'L' : 'R'} ${amount}`;
 }
 
-/** The active track's pan slider. Double-click centres it. */
-function PanSlider({ track }: { track: Track }) {
+/**
+ * The active track's pan slider, at the cursor's bar: it sets the pan from the last change at or before that bar
+ * (or the whole track, without changes) up to the next change. The button beside it starts a new pan at the
+ * cursor's bar, or removes the change that starts there. Double-click centres it.
+ */
+function PanSlider({ song, track, bar }: { song: Song; track: Track; bar: number }) {
+  const pan = panAt(song, track.id, bar);
+  const changes = panChanges(song, track.id);
+  const from = panStart(song, track.id, bar);
+  const until = changes.find((p) => p.bar > bar)?.bar;
+  const bars =
+    until === undefined ? `${from + 1}+` : until - 1 === from ? `${from + 1}` : `${from + 1}–${until}`;
+  const span = !changes.length
+    ? 'the whole track'
+    : until === undefined
+      ? `bar ${from + 1} on`
+      : `bar${until - 1 === from ? '' : 's'} ${bars}`;
   return (
-    <label className="track-pan" title="Pan: where the track sits between the left and right speakers (double-click to centre)">
-      <span className="muted">Pan</span>
-      <input
-        type="range"
-        min={-100}
-        max={100}
-        step={1}
-        value={Math.round(track.pan * 100)}
-        onChange={(e) => act.setPan(track.id, Number(e.target.value) / 100)}
-        onDoubleClick={() => act.setPan(track.id, 0)}
-        aria-valuetext={panLabel(track.pan)}
-      />
-      <output>{panLabel(track.pan)}</output>
-    </label>
+    <div className="track-pan">
+      <label
+        title={`Pan for ${span}: where the track sits between the left and right speakers (double-click to centre)`}
+      >
+        <span className="muted">{changes.length ? `Pan ${bars}` : 'Pan'}</span>
+        <input
+          type="range"
+          min={-100}
+          max={100}
+          step={1}
+          value={Math.round(pan * 100)}
+          onChange={(e) => act.setPan(track.id, Number(e.target.value) / 100)}
+          onDoubleClick={() => act.setPan(track.id, 0)}
+          aria-valuetext={panLabel(pan)}
+        />
+        <output>{panLabel(pan)}</output>
+      </label>
+      {from === bar && bar > 0 ? (
+        <button
+          className="tab-btn"
+          onClick={() => act.removePanChange(track.id, bar)}
+          title={`Remove the pan change at bar ${bar + 1} (the pan before it carries on)`}
+        >
+          ×
+        </button>
+      ) : (
+        bar > 0 && (
+          <button
+            className="tab-btn"
+            onClick={() => act.addPanChange(track.id)}
+            title={`Change the pan from bar ${bar + 1} (the cursor's bar) on`}
+          >
+            +
+          </button>
+        )
+      )}
+    </div>
   );
 }
 
@@ -120,6 +160,7 @@ export function TrackList({ song, ed }: { song: Song; ed: EditorState }) {
   const tracks = sortedTracks(song);
   const font = useStore(sound).instruments;
   const [renaming, setRenaming] = useState<string | null>(null);
+  const bar = meter(song).barAt(ed.cursor);
   const counts = new Map<string, number>();
   for (const n of Object.values(song.notes)) counts.set(n.trackId, (counts.get(n.trackId) ?? 0) + 1);
 
@@ -138,7 +179,11 @@ export function TrackList({ song, ed }: { song: Song; ed: EditorState }) {
           const summary = [
             instrumentName(t, font),
             isStringed(t.kind) ? tuningLabel(t.kind, t.tuning) : null,
-            t.pan !== 0 ? `Pan ${panLabel(t.pan)}` : null,
+            panChanges(song, t.id).length
+              ? `Pan ${panLabel(panAt(song, t.id, bar))} (changes by bar)`
+              : t.pan !== 0
+                ? `Pan ${panLabel(t.pan)}`
+                : null,
           ]
             .filter(Boolean)
             .join(' · ');
@@ -210,7 +255,7 @@ export function TrackList({ song, ed }: { song: Song; ed: EditorState }) {
                     <InstrumentSelect track={t} font={font} />
                     {isStringed(t.kind) && <TuningPicker track={t} />}
                   </div>
-                  <PanSlider track={t} />
+                  <PanSlider song={song} track={t} bar={bar} />
                 </div>
               ) : (
                 <div className="track-sub muted">

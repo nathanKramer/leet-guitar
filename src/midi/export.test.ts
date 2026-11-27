@@ -16,6 +16,7 @@ const song: Song = {
   },
   patterns: {},
   timeSigs: {},
+  pans: {},
 };
 
 describe('vlq', () => {

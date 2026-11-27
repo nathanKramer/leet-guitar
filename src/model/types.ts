@@ -36,7 +36,7 @@ export interface Track {
   program: number;
   /** Bank (MIDI CC 0) for SoundFont variations of the program; 0 = the standard General MIDI sound. */
   bank: number;
-  /** Stereo position, -1 (hard left) to 1 (hard right); 0 is centre. */
+  /** Stereo position, -1 (hard left) to 1 (hard right); 0 is centre. This is the first bar's; see PanChange. */
   pan: number;
   /** Mixer level, 0 (silent) to 1 (full level, the default). */
   volume: number;
@@ -57,6 +57,13 @@ export interface Note {
   velocity: number;
   /** Guitar/bass: palm muted (damped with the picking hand). Absent means not muted. */
   palmMute?: boolean;
+}
+
+/** A track's pan from a bar on (counting from 0; always 1 or more). It holds until the track's next change. */
+export interface PanChange {
+  trackId: ID;
+  bar: number;
+  pan: number;
 }
 
 /** A named phrase saved from selected notes, to insert again later on any compatible track. */
@@ -90,4 +97,6 @@ export interface Song {
   patterns: Record<ID, Pattern>;
   /** Time signature changes after the first bar, keyed by `bar-<n>`. */
   timeSigs: Record<ID, TimeSigChange>;
+  /** Pan changes after each track's first bar, keyed by panChangeId. */
+  pans: Record<ID, PanChange>;
 }

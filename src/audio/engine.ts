@@ -13,10 +13,13 @@ export interface SoundEngine {
   /** Sound a note right away (placing notes, hitting pads). */
   preview(song: Song, track: Track, pitch: number, palmMute?: boolean): void;
   /**
-   * Apply each track's mix settings: volume, pan, and the detune in `spread` (the Player applies its delay).
-   * Called whenever the song changes, so it takes effect during playback.
+   * Apply each track's mix settings: volume, the pan in `pans` (each track's pan at the current bar), and the
+   * detune in `spread` (the Player applies its delay). Called whenever the song or the current bar's pans change,
+   * so it takes effect during playback.
    */
-  mix(song: Song, spread: Map<ID, Spread>): void;
+  mix(song: Song, spread: Map<ID, Spread>, pans: Map<ID, number>): void;
+  /** Move a track's pan at a given AudioContext time (a pan change during playback). */
+  schedulePan(track: Track, pan: number, when: number): void;
   /** Silence everything now, including notes already scheduled. */
   stopAll(): void;
   dispose(): void;

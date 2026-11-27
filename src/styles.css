@@ -365,6 +365,10 @@ main > * {
   fill: var(--accent);
   font-weight: 700;
 }
+.tl-pan {
+  fill: var(--muted);
+  font-weight: 600;
+}
 .tl-string {
   stroke: #3a3f48;
 }
@@ -638,6 +642,13 @@ kbd {
   gap: 6px;
   margin-top: 4px;
   font-size: 12px;
+}
+.track-pan label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 .track-pan input[type='range'],
 .track-volume input[type='range'] {

@@ -7,6 +7,7 @@ import { notePitch } from './drums';
 import { isStringed, TRACK_KINDS } from './instruments';
 import { placeClip, type Clip, type Placement } from './transfer';
 import { newId } from './id';
+import { deletePanChanges } from './pan';
 import { clampPan, clampVolume, META_ID } from './materialize';
 import type { ID, Note, Pattern, Song, SongMeta, Track, TrackKind } from './types';
 
@@ -59,7 +60,7 @@ export function addTrack(
 /** Removes the track and all of its notes, in one undoable step. */
 export function deleteTrack(song: Song, id: ID): Op[] {
   const ops: Op[] = deleteNotes(notesInTrack(song, id).map((n) => n.id));
-  ops.push({ t: 'del', coll: 'tracks', id });
+  ops.push(...deletePanChanges(song, id), { t: 'del', coll: 'tracks', id });
   return ops;
 }
 

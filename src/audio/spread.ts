@@ -1,4 +1,5 @@
 import { sortedTracks } from '../model/commands';
+import { everPanned } from '../model/pan';
 import type { ID, Song } from '../model/types';
 
 /**
@@ -19,12 +20,12 @@ export const NO_SPREAD: Spread = { delay: 0, cents: 0 };
 const DELAY_STEP_S = 0.007;
 const CENTS = [-4, 4, 0];
 
-/** The spread of each panned track. Centred tracks are left as they are (absent from the map). */
+/** The spread of each track that is ever panned. Tracks always centred are left as they are (absent from the map). */
 export function trackSpread(song: Song): Map<ID, Spread> {
   const map = new Map<ID, Spread>();
   // Neighbouring panned tracks (the usual double-tracked pair) always get different delays and detunes.
   sortedTracks(song)
-    .filter((t) => t.pan !== 0)
+    .filter((t) => everPanned(song, t))
     .forEach((t, k) => map.set(t.id, { delay: (k % 4) * DELAY_STEP_S, cents: CENTS[k % CENTS.length] }));
   return map;
 }

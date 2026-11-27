@@ -1,7 +1,7 @@
 /** Turns raw CRDT entries into the typed Song view, with defaults and validation. */
 import type { DocState, Entry } from './crdt';
 import { STANDARD_TUNING } from './music';
-import type { ID, Note, Pattern, PatternNote, Song, SongMeta, TimeSigChange, Track, TrackKind } from './types';
+import type { ID, Note, PanChange, Pattern, PatternNote, Song, SongMeta, TimeSigChange, Track, TrackKind } from './types';
 
 export const META_ID = 'song';
 
@@ -102,6 +102,13 @@ export function readTimeSig(e: Entry | undefined): TimeSigChange | null {
   return { bar: bar as number, beatsPerBar: beatsPerBar as number, beatUnit: beatUnit as number };
 }
 
+export function readPanChange(e: Entry | undefined): PanChange | null {
+  if (!e?.alive) return null;
+  const { trackId, bar, pan } = e.fields;
+  if (typeof trackId !== 'string' || !Number.isInteger(bar) || (bar as number) < 1 || !isNum(pan)) return null;
+  return { trackId, bar: bar as number, pan: clampPan(pan) };
+}
+
 export function materialize(state: DocState): Song {
   const tracks: Record<ID, Track> = {};
   for (const [id, e] of Object.entries(state.tracks)) {
@@ -123,5 +130,10 @@ export function materialize(state: DocState): Song {
     const t = readTimeSig(e);
     if (t) timeSigs[id] = t;
   }
-  return { meta: readMeta(state.meta[META_ID]), tracks, notes, patterns, timeSigs };
+  const pans: Record<ID, PanChange> = {};
+  for (const [id, e] of Object.entries(state.pans ?? {})) {
+    const p = readPanChange(e);
+    if (p) pans[id] = p;
+  }
+  return { meta: readMeta(state.meta[META_ID]), tracks, notes, patterns, timeSigs, pans };
 }

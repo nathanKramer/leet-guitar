@@ -44,6 +44,10 @@ export class SoundFontEngine implements SoundEngine {
    */
   private clockOffset = 0;
   private spread = new Map<ID, Spread>();
+  /** Each track's pan at the current bar, as last mixed. */
+  private pans = new Map<ID, number>();
+  /** The song last mixed, to mix again once events queued by a stopped playback have drained. */
+  private mixed: Song | undefined;
   private offsetSamples: number[] = [];
   private unmuteTimer: ReturnType<typeof setTimeout> | undefined;
   /** performance.now() until which events queued by the last playback may still fire. */
@@ -115,6 +119,9 @@ export class SoundFontEngine implements SoundEngine {
       clearTimeout(this.unmuteTimer);
       this.unmuteTimer = undefined;
       this.synth.stopAll(true);
+      // A pan change queued by the stopped playback may have fired since; put back the current bar's pans.
+      this.sentPan.clear();
+      if (this.mixed) this.mix(this.mixed, this.spread, this.pans);
       this.unmute();
     }
     this.channels = trackChannels(song);
@@ -129,17 +136,19 @@ export class SoundFontEngine implements SoundEngine {
     this.sentPan.clear();
     this.sentVolume.clear();
     this.sentBend.clear();
-    this.mix(song, this.spread);
+    this.mix(song, this.spread, this.pans);
   }
 
   /**
    * Volume, pan and detune each track's channels (its palm-mute channel too). Only changed values are sent.
    * Detune uses the pitch wheel at its default range of ±2 semitones (8192 is centre, 4096 per semitone).
    */
-  mix(song: Song, spread: Map<ID, Spread>) {
+  mix(song: Song, spread: Map<ID, Spread>, pans: Map<ID, number>) {
+    this.mixed = song;
     this.spread = spread;
+    this.pans = pans;
     const send = (ch: number, track: Track) => {
-      const value = panValue(track.pan);
+      const value = panValue(pans.get(track.id) ?? track.pan);
       if (this.sentPan.get(ch) !== value) {
         this.synth.controllerChange(ch, 10, value);
         this.sentPan.set(ch, value);
@@ -158,6 +167,16 @@ export class SoundFontEngine implements SoundEngine {
     };
     for (const [id, ch] of trackChannels(song)) send(ch, song.tracks[id]);
     for (const [id, ch] of palmMuteChannels(song)) send(ch, song.tracks[id]);
+  }
+
+  schedulePan(track: Track, pan: number, when: number) {
+    const value = panValue(pan);
+    for (const ch of [this.channels.get(track.id), this.muteChannels.get(track.id)]) {
+      if (ch === undefined) continue;
+      this.synth.controllerChange(ch, 10, value, { time: when + this.clockOffset });
+      // Not sent yet, so the next mix sends this channel's pan again rather than trusting the cache.
+      this.sentPan.delete(ch);
+    }
   }
 
   playNote(track: Track, pitch: number, when: number, duration: number, velocity: number, palmMute = false) {

@@ -112,18 +112,20 @@ export class BuiltInEngine implements SoundEngine {
   /** The song last mixed: its levels and pans are newer than those of the copy playback started with. */
   private mixed: Song | undefined;
   private spread = new Map<ID, Spread>();
+  /** Each track's pan at the current bar, as last mixed. */
+  private pans = new Map<ID, number>();
 
   prepare(_song: Song) {
     this.drums.resetChoke();
   }
 
-  private bus(track: Track): AudioNode {
+  private bus(track: Track): StereoPannerNode {
     let strip = this.strips.get(track.id);
     if (!strip) {
       const { ctx, master } = audio();
       const latest = this.mixed?.tracks[track.id] ?? track;
       strip = { pan: ctx.createStereoPanner(), fader: ctx.createGain() };
-      strip.pan.pan.value = latest.pan;
+      strip.pan.pan.value = this.pans.get(track.id) ?? latest.pan;
       strip.fader.gain.value = faderGain(latest.volume);
       strip.pan.connect(strip.fader).connect(master);
       this.strips.set(track.id, strip);
@@ -131,9 +133,10 @@ export class BuiltInEngine implements SoundEngine {
     return strip.pan;
   }
 
-  mix(song: Song, spread: Map<ID, Spread>) {
+  mix(song: Song, spread: Map<ID, Spread>, pans: Map<ID, number>) {
     this.mixed = song;
     this.spread = spread;
+    this.pans = pans;
     for (const [id, strip] of this.strips) {
       const track = song.tracks[id];
       if (!track) {
@@ -143,10 +146,15 @@ export class BuiltInEngine implements SoundEngine {
       }
       // Short glides so moving a slider during playback doesn't click.
       const now = strip.pan.context.currentTime;
-      if (strip.pan.pan.value !== track.pan) strip.pan.pan.setTargetAtTime(track.pan, now, 0.01);
+      const pan = pans.get(id) ?? track.pan;
+      if (strip.pan.pan.value !== pan) strip.pan.pan.setTargetAtTime(pan, now, 0.01);
       const gain = faderGain(track.volume);
       if (strip.fader.gain.value !== gain) strip.fader.gain.setTargetAtTime(gain, now, 0.01);
     }
+  }
+
+  schedulePan(track: Track, pan: number, when: number) {
+    this.bus(track).pan.setTargetAtTime(pan, when, 0.01);
   }
 
   playNote(track: Track, pitch: number, when: number, duration: number, velocity: number, palmMute = false) {
@@ -183,6 +191,12 @@ export class BuiltInEngine implements SoundEngine {
   }
 
   stopAll() {
+    // Drop pan changes scheduled ahead; the Player mixes the pans for where it stopped.
+    const now = audio().ctx.currentTime;
+    for (const { pan } of this.strips.values()) {
+      pan.pan.cancelScheduledValues(now);
+      pan.pan.setValueAtTime(pan.pan.value, now);
+    }
     for (const s of this.sources) {
       try {
         s.stop();
