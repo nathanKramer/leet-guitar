@@ -6,13 +6,13 @@ import type { Meter } from "../model/meter";
  */
 export interface RowLayout {
   /** Where row `r` starts, in ticks. */
-  start(r: number): number;
+  start: (r: number) => number;
   /** Where row `r` ends (the start of the next row), in ticks. */
-  end(r: number): number;
+  end: (r: number) => number;
   /** The row a tick falls in. */
-  of(tick: number): number;
+  of: (tick: number) => number;
   /** How many rows cover the first `bars` bars. */
-  count(bars: number): number;
+  count: (bars: number) => number;
 }
 
 export function rowLayout(m: Meter, barsPerRow: number): RowLayout {

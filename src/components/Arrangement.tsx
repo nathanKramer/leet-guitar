@@ -118,9 +118,10 @@ export function Arrangement({ song, ed }: { song: Song; ed: EditorState }) {
       out.set(t.id, { byBar: new Map(), lo: Infinity, hi: -Infinity });
     for (const n of Object.values(song.notes)) {
       const t = song.tracks[n.trackId];
-      const s = t && out.get(t.id);
+      if (!t) continue;
+      const s = out.get(t.id);
       if (!s) continue;
-      const b = m.barAt(n.start);
+      const b = meter(song).barAt(n.start);
       s.byBar.set(b, [...(s.byBar.get(b) ?? []), n]);
       // Drums are sketched by kit piece (top lane at the top), everything else by pitch.
       const y = t.kind === "drums" ? -n.string : notePitch(t, n);
@@ -128,13 +129,7 @@ export function Arrangement({ song, ed }: { song: Song; ed: EditorState }) {
       s.hi = Math.max(s.hi, y);
     }
     return out;
-  }, [
-    song.notes,
-    song.tracks,
-    song.timeSigs,
-    song.meta.beatsPerBar,
-    song.meta.beatUnit,
-  ]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [song]);
 
   // Keep the focused block in view.
   const focus = ed.arrSel.focus;
@@ -305,7 +300,7 @@ export function Arrangement({ song, ed }: { song: Song; ed: EditorState }) {
     };
     const onUp = (ev: PointerEvent) => {
       setDrag(null);
-      const done = result as Drag | null;
+      const done = result;
       if (done?.kind === "move")
         arr.moveBlocksBy(done.rows, done.bars, ev.altKey);
       else if (done?.kind === "reorder") arr.reorderBars(done.at);

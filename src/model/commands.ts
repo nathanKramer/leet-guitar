@@ -459,7 +459,7 @@ export function pasteNotes(
       start: at + c.offset,
       duration: c.duration,
       velocity: c.velocity,
-      ...(c.palmMute && isStringed(track!.kind) && { palmMute: true }),
+      ...(c.palmMute && isStringed(track.kind) && { palmMute: true }),
     };
     return [
       ...clearSpace(

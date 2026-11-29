@@ -112,13 +112,15 @@ export function handleKeyDown(e: KeyboardEvent) {
         const dir = e.key === "ArrowDown" ? 1 : -1;
         const piano =
           docStore.getSong().tracks[editor.get().trackId]?.kind === "piano";
-        if (e.altKey && hasSel) act.moveSelectionString(dir);
-        // Piano has no frets: Shift moves by an octave instead.
-        else if (e.shiftKey && hasSel)
-          piano
-            ? act.moveSelectionString(dir * 12)
-            : act.shiftSelectionFret(-dir);
-        else act.moveCursorString(dir);
+        if (e.altKey && hasSel) {
+          act.moveSelectionString(dir);
+        } else if (e.shiftKey && hasSel) {
+          // Piano has no frets: Shift moves by an octave instead.
+          if (piano) act.moveSelectionString(dir * 12);
+          else act.shiftSelectionFret(-dir);
+        } else {
+          act.moveCursorString(dir);
+        }
         break;
       }
       case "Delete":
@@ -175,9 +177,12 @@ function handleArrangeKey(e: KeyboardEvent, mod: boolean): boolean {
   const dBars = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
   const dRows = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
   if (dBars || dRows) {
-    if (e.altKey)
-      dBars ? arr.nudge(dBars as 1 | -1) : arr.moveBlocksBy(dRows, 0);
-    else arr.stepSelection(dBars, dRows, e.shiftKey);
+    if (e.altKey) {
+      if (dBars) arr.nudge(dBars);
+      else arr.moveBlocksBy(dRows, 0);
+    } else {
+      arr.stepSelection(dBars, dRows, e.shiftKey);
+    }
   } else if (e.key === " ") act.togglePlay();
   else if (e.key === "Delete" || e.key === "Backspace")
     (e.shiftKey ? arr.removeBars : arr.clear)();

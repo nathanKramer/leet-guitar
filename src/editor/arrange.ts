@@ -324,7 +324,7 @@ export function openInEditor(block: Block | null = editor.get().arrSel.focus) {
 }
 
 function openTrackAt(trackId: ID, bar: number) {
-  const track = song().tracks[trackId]!;
+  const track = song().tracks[trackId];
   const switching = trackId !== editor.get().trackId;
   editor.set((s) => ({
     view: "edit",

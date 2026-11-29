@@ -98,22 +98,23 @@ function sampleSong() {
   return s;
 }
 
+/** The parts of a saved project file these tests poke at. */
+type ProjectFile = { tracks: { pan?: number; volume?: number }[] };
+
 describe("project files", () => {
   it("keeps track pan, and opens older files (without pan) centred", () => {
     const src = sampleSong();
-    const file = JSON.parse(serializeProject(src.getSong()));
-    expect(file.tracks.map((t: { pan: number }) => t.pan)).toEqual([
-      0, -0.4, 0,
-    ]);
+    const file = JSON.parse(serializeProject(src.getSong())) as ProjectFile;
+    expect(file.tracks.map((t) => t.pan)).toEqual([0, -0.4, 0]);
     delete file.tracks[1].pan;
     expect(parseProject(JSON.stringify(file)).tracks[1].pan).toBe(0);
   });
 
   it("keeps track volume, and opens older files (without volume) at full", () => {
-    const file = JSON.parse(serializeProject(sampleSong().getSong()));
-    expect(file.tracks.map((t: { volume: number }) => t.volume)).toEqual([
-      1, 0.6, 1,
-    ]);
+    const file = JSON.parse(
+      serializeProject(sampleSong().getSong()),
+    ) as ProjectFile;
+    expect(file.tracks.map((t) => t.volume)).toEqual([1, 0.6, 1]);
     delete file.tracks[1].volume;
     expect(parseProject(JSON.stringify(file)).tracks[1].volume).toBe(1);
   });
@@ -228,7 +229,7 @@ describe("project files", () => {
     const noteLines = text.split("\n").filter((l) => l.includes('"trackId"'));
     expect(noteLines).toHaveLength(4);
     expect(text).toContain('"tuning": [62, 57, 53, 48, 43, 38, 31]');
-    expect(() => JSON.parse(text)).not.toThrow();
+    expect(() => JSON.parse(text) as unknown).not.toThrow();
   });
 
   it("names files after the title", () => {

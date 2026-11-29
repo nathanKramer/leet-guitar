@@ -193,29 +193,42 @@ export class DocumentStore {
       if (coll === "meta") {
         if (id === META_ID) meta = readMeta(this.state.meta[id]);
       } else if (coll === "tracks") {
-        if (!tracksCopied) ((tracks = { ...tracks }), (tracksCopied = true));
+        if (!tracksCopied) {
+          tracks = { ...tracks };
+          tracksCopied = true;
+        }
         const t = readTrack(id, this.state.tracks[id]);
         if (t) tracks[id] = t;
         else delete tracks[id];
       } else if (coll === "timeSigs") {
-        if (!timeSigsCopied)
-          ((timeSigs = { ...timeSigs }), (timeSigsCopied = true));
+        if (!timeSigsCopied) {
+          timeSigs = { ...timeSigs };
+          timeSigsCopied = true;
+        }
         const t = readTimeSig(this.state.timeSigs[id]);
         if (t) timeSigs[id] = t;
         else delete timeSigs[id];
       } else if (coll === "pans") {
-        if (!pansCopied) ((pans = { ...pans }), (pansCopied = true));
+        if (!pansCopied) {
+          pans = { ...pans };
+          pansCopied = true;
+        }
         const p = readPanChange(this.state.pans[id]);
         if (p) pans[id] = p;
         else delete pans[id];
       } else if (coll === "patterns") {
-        if (!patternsCopied)
-          ((patterns = { ...patterns }), (patternsCopied = true));
+        if (!patternsCopied) {
+          patterns = { ...patterns };
+          patternsCopied = true;
+        }
         const p = readPattern(id, this.state.patterns[id]);
         if (p) patterns[id] = p;
         else delete patterns[id];
       } else {
-        if (!notesCopied) ((notes = { ...notes }), (notesCopied = true));
+        if (!notesCopied) {
+          notes = { ...notes };
+          notesCopied = true;
+        }
         const n = readNote(id, this.state.notes[id]);
         if (n) notes[id] = n;
         else delete notes[id];

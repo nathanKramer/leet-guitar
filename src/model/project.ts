@@ -82,7 +82,7 @@ export function serializeProject(song: Song): string {
   // One note per line: readable, and diffs well under version control.
   return JSON.stringify(file, null, 2)
     .replace(
-      /\{\s+("(?:id|pitch|bar|trackId)": [^{}\[\]]*?)\s+\}/g,
+      /\{\s+("(?:id|pitch|bar|trackId)": [^{}[\]]*?)\s+\}/g,
       (_, body: string) => `{ ${body.replace(/,\s+/g, ", ")} }`,
     )
     .replace(
@@ -161,7 +161,7 @@ export function parseProject(text: string): ParsedProject {
       kind: t.kind as TrackKind,
       name:
         typeof t.name === "string" && t.name.trim() ? t.name : `Track ${i + 1}`,
-      tuning: t.tuning as number[],
+      tuning: t.tuning,
       frets: isInt(t.frets, 0, 36) ? t.frets : 0,
       program: isInt(t.program, 0, 127) ? t.program : 0,
       bank: isInt(t.bank, 0, 127) ? t.bank : 0,

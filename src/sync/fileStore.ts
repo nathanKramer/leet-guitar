@@ -10,7 +10,8 @@ function open(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onerror = () =>
+      reject(req.error ?? new Error("IndexedDB request failed"));
   });
 }
 
@@ -23,7 +24,8 @@ async function run<T>(
     return await new Promise<T>((resolve, reject) => {
       const req = fn(db.transaction(STORE, mode).objectStore(STORE));
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onerror = () =>
+        reject(req.error ?? new Error("IndexedDB request failed"));
     });
   } finally {
     db.close();
@@ -31,7 +33,8 @@ async function run<T>(
 }
 
 export const fileStore = {
-  get: <T>(key: string) => run<T | undefined>("readonly", (s) => s.get(key)),
+  get: <T>(key: string) =>
+    run("readonly", (s) => s.get(key) as IDBRequest<T | undefined>),
   put: (key: string, value: unknown) =>
     run("readwrite", (s) => s.put(value, key)),
   delete: (key: string) => run("readwrite", (s) => s.delete(key)),

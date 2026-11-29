@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EditorState } from "../editor/editorStore";
 import { rowLayout } from "../editor/rows";
 import {
@@ -154,21 +154,16 @@ export function Timeline({ song, ed, peers }: Props) {
     ? dragShift(drag)
     : { ticks: 0, lanes: 0, frets: 0 };
   const dragging = new Set(drag?.ids ?? []);
+  const dragLanes = drag ? shift.lanes : 0;
 
   const [laneStart, laneCount] = useMemo(
     () =>
       visibleLanes(track?.kind ?? "guitar", track?.tuning.length ?? 6, [
-        ...notes.map((n) => n.string + (dragging.has(n.id) ? shift.lanes : 0)),
+        ...notes.map((n) => n.string + (dragging.has(n.id) ? dragLanes : 0)),
         ed.cursorString,
       ]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      track?.kind,
-      track?.tuning.length,
-      notes,
-      ed.cursorString,
-      drag ? shift.lanes : 0,
-    ],
+    [track?.kind, track?.tuning.length, notes, ed.cursorString, dragLanes],
   );
   const lanes = Array.from({ length: laneCount }, (_, i) => laneStart + i);
   const inView = (lane: number) =>
@@ -255,9 +250,11 @@ export function Timeline({ song, ed, peers }: Props) {
   const selected = new Set(ed.selection);
 
   const dragRef = useRef<Drag | null>(null);
-  dragRef.current = drag;
   const shiftRef = useRef(dragShift);
-  shiftRef.current = dragShift;
+  useLayoutEffect(() => {
+    dragRef.current = drag;
+    shiftRef.current = dragShift;
+  });
   // Pitch offset last auditioned during this drag, so each new pitch sounds once.
   const auditionedRef = useRef(0);
 
@@ -411,9 +408,7 @@ export function Timeline({ song, ed, peers }: Props) {
   const onRulerDown = (e: React.MouseEvent, r: number) => {
     if (e.button !== 0) return;
     e.stopPropagation();
-    const left = (e.currentTarget as Element)
-      .closest("svg")!
-      .getBoundingClientRect().left;
+    const left = e.currentTarget.closest("svg")!.getBoundingClientRect().left;
     const seek = (ev: { clientX: number }) => {
       const x = ev.clientX - left;
       const tick =

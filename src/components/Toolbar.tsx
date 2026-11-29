@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import * as act from "../editor/actions";
 import {
   PLAYBACK_SPEEDS,
@@ -50,7 +50,11 @@ function CommitInput(props: {
   title?: string;
 }) {
   const [draft, setDraft] = useState(props.value);
-  useEffect(() => setDraft(props.value), [props.value]);
+  const [shown, setShown] = useState(props.value);
+  if (props.value !== shown) {
+    setShown(props.value);
+    setDraft(props.value);
+  }
   return (
     <input
       className={props.className}

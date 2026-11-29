@@ -24,8 +24,14 @@ export function visibleLanes(
     hi += Math.ceil(short / 2);
   }
   // Slide back inside the keyboard if we ran off either end.
-  if (lo < 0) ((hi -= lo), (lo = 0));
-  if (hi > laneTotal - 1) ((lo -= hi - (laneTotal - 1)), (hi = laneTotal - 1));
+  if (lo < 0) {
+    hi -= lo;
+    lo = 0;
+  }
+  if (hi > laneTotal - 1) {
+    lo -= hi - (laneTotal - 1);
+    hi = laneTotal - 1;
+  }
   lo = Math.max(0, lo);
   return [lo, hi - lo + 1];
 }

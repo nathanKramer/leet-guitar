@@ -131,7 +131,10 @@ function matchStrings(clip: Clip, target: Track, result: Placement): Placement {
   let bestCount = 0;
   for (const offset of STRING_OFFSETS) {
     const count = clip.notes.filter((n) => counterpart(n, offset) >= 0).length;
-    if (count > bestCount) ((best = offset), (bestCount = count));
+    if (count > bestCount) {
+      best = offset;
+      bestCount = count;
+    }
   }
   if (!bestCount) return fretClip(clip.notes, target, result);
 
@@ -279,7 +282,10 @@ function fretClip(
                 c += 3;
             }
           }
-          if (c < bestCost) ((bestCost = c), (best = s));
+          if (c < bestCost) {
+            bestCost = c;
+            best = s;
+          }
         }
         next.push({
           option: oi,

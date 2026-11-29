@@ -118,7 +118,7 @@ export function readPattern(id: ID, e: Entry | undefined): Pattern | null {
     id,
     name: str(f.name, "Pattern"),
     kind: f.kind as TrackKind,
-    tuning: f.tuning as number[],
+    tuning: f.tuning,
     notes,
   };
 }

@@ -447,15 +447,23 @@ function startPlayback(from: number, countIn: boolean) {
   // Slowing down is done by playing the song at a lower tempo (the count-in slows with it).
   const atSpeed = { ...s, meta: { ...s.meta, bpm: s.meta.bpm * ed().speed } };
   editor.set({ playing: true, playhead: from, countBeat: null });
-  player.play(
-    atSpeed,
-    from,
-    // Read at scheduling time, so muting or soloing during playback takes effect straight away.
-    (trackId) => !isAudible(trackId),
-    (tick) => editor.set({ playhead: tick }),
-    () => editor.set({ playing: false, playhead: null, countBeat: null }),
-    countIn ? { onCount: (countBeat) => editor.set({ countBeat }) } : undefined,
-  );
+  player
+    .play(
+      atSpeed,
+      from,
+      // Read at scheduling time, so muting or soloing during playback takes effect straight away.
+      (trackId) => !isAudible(trackId),
+      (tick) => editor.set({ playhead: tick }),
+      () => editor.set({ playing: false, playhead: null, countBeat: null }),
+      countIn
+        ? { onCount: (countBeat) => editor.set({ countBeat }) }
+        : undefined,
+    )
+    .catch((err: unknown) => {
+      console.error(err);
+      editor.set({ playing: false, playhead: null, countBeat: null });
+      notify("Playback failed to start.");
+    });
 }
 
 /** Change the playback speed. During playback, carries on from the playhead at the new speed. */
