@@ -18,10 +18,10 @@
   --s7: #66d9e8;
   color-scheme: dark;
   font-family:
-    'Inter',
+    "Inter",
     system-ui,
     -apple-system,
-    'Segoe UI',
+    "Segoe UI",
     sans-serif;
   font-size: 14px;
 }
@@ -650,8 +650,8 @@ kbd {
   gap: 6px;
   min-width: 0;
 }
-.track-pan input[type='range'],
-.track-volume input[type='range'] {
+.track-pan input[type="range"],
+.track-volume input[type="range"] {
   flex: 1;
   min-width: 0;
   accent-color: var(--accent);
