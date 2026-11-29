@@ -24,6 +24,7 @@ import {
 } from "../model/commands";
 import type { ID, Note, Song } from "../model/types";
 import { docStore, editor } from "../session";
+import { loopRange } from "../editor/loop";
 import type { PeerState } from "../sync/awareness";
 
 /** The bar-number strip at the top of each row; clicking it moves the cursor (where playback starts). */
@@ -518,6 +519,7 @@ export function Timeline({ song, ed, peers }: Props) {
    * A row's ruler: bar numbers and beat ticks, drawn at `top`. Used in the row itself and, pinned, at the top of
    * the view.
    */
+  const loopBand = ed.playingLoop ?? (ed.loop ? loopRange(song, ed) : null);
   const renderRuler = (r: number, top: number) => {
     const right = width - RIGHT_PAD;
     const from = rowStart(r);
@@ -553,6 +555,18 @@ export function Timeline({ song, ed, peers }: Props) {
           height={RULER_H}
           className="tl-ruler"
         />
+        {loopBand && loopBand.start < to && loopBand.end > from && (
+          <rect
+            x={xIn(r, Math.max(loopBand.start, from))}
+            y={top}
+            width={
+              xIn(r, Math.min(loopBand.end, to)) -
+              xIn(r, Math.max(loopBand.start, from))
+            }
+            height={RULER_H}
+            className="tl-loop"
+          />
+        )}
         {ticks}
         {Array.from({ length: lastBar - firstBar + 1 }, (_, i) => {
           const b = firstBar + i;

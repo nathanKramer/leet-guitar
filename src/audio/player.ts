@@ -93,8 +93,12 @@ export class Player {
     isSilenced: (trackId: ID) => boolean,
     onTick: (tick: number) => void,
     onEnd: () => void,
-    /** Play a bar of metronome clicks first; `onCount` hears each beat of it (1, 2, …), then null. */
-    countIn?: { onCount: (beat: number | null) => void },
+    opts: {
+      /** Play a bar of metronome clicks first; `onCount` hears each beat of it (1, 2, …), then null. */
+      countIn?: { onCount: (beat: number | null) => void };
+      /** Repeat this stretch until stopped. Playback starts at `fromTick` if it's inside, otherwise at its start. */
+      loop?: { start: number; end: number };
+    } = {},
   ) {
     this.stop();
     this.active = true;
@@ -103,6 +107,12 @@ export class Player {
     await engine.prepare(song);
     if (this.onEnd !== onEnd) return; // stopped or restarted while preparing
 
+    const { countIn } = opts;
+    // An empty loop would never get anywhere; play through instead.
+    const loop =
+      opts.loop && opts.loop.end > opts.loop.start ? opts.loop : undefined;
+    if (loop && (fromTick < loop.start || fromTick >= loop.end))
+      fromTick = loop.start;
     const { ctx } = audio();
     const bpm = song.meta.bpm;
     const secondsPerTick = ticksToSeconds(1, bpm);
@@ -125,50 +135,98 @@ export class Player {
           pan: p.pan,
         })),
       )
-      .filter((p) => p.tick > fromTick)
       .sort((a, b) => a.tick - b.tick);
     const notes = Object.values(song.notes)
-      .filter((n) => n.start >= fromTick && song.tracks[n.trackId])
+      .filter((n) => song.tracks[n.trackId])
       .sort((a, b) => a.start - b.start);
-    const endTick = notes.reduce(
-      (m, n) => Math.max(m, n.start + n.duration),
-      fromTick,
-    );
-    const tickAt = (time: number) => fromTick + (time - t0) / secondsPerTick;
+    const endTick = notes
+      .filter((n) => n.start >= fromTick)
+      .reduce((m, n) => Math.max(m, n.start + n.duration), fromTick);
+    const delay = (trackId: ID) =>
+      (this.spread.get(trackId) ?? NO_SPREAD).delay;
 
-    let next = 0;
-    let nextPan = 0;
+    /**
+     * Playback is a series of passes over the song: one from `fromTick` to the end, or when looping, one to the
+     * loop's end and then the loop again and again. Each pass knows when (audio time) its first tick sounds.
+     */
+    interface Pass {
+      from: number;
+      to: number;
+      time: number;
+    }
+    const passes: Pass[] = [
+      { from: fromTick, to: loop ? loop.end : endTick, time: t0 },
+    ];
+    let pass = passes[0];
+    /** Index of the first note / pan change at or after (for pans, after) a tick. */
+    const firstNote = (tick: number) => dueUntil(notes, 0, tick);
+    const firstPan = (tick: number) => {
+      let i = 0;
+      while (i < pans.length && pans[i].tick <= tick) i++;
+      return i;
+    };
+    let next = firstNote(fromTick);
+    let nextPan = firstPan(fromTick);
+
     const schedule = () => {
-      const horizon = tickAt(ctx.currentTime + LOOKAHEAD_S);
-      for (; nextPan < pans.length && pans[nextPan].tick < horizon; nextPan++) {
-        const p = pans[nextPan];
-        const when =
-          t0 +
-          (p.tick - fromTick) * secondsPerTick +
-          (this.spread.get(p.trackId) ?? NO_SPREAD).delay;
-        engine.schedulePan(song.tracks[p.trackId], p.pan, when);
-      }
-      const due = dueUntil(notes, next, horizon);
-      for (; next < due; next++) {
-        const n = notes[next];
-        if (isSilenced(n.trackId)) continue;
-        const track = song.tracks[n.trackId];
-        const { seconds, velocity } = palmMuted(
-          n.palmMute,
-          track,
-          n.duration * secondsPerTick,
-          n.velocity,
+      const horizonTime = ctx.currentTime + LOOKAHEAD_S;
+      for (;;) {
+        const at = (tick: number) =>
+          pass.time + (tick - pass.from) * secondsPerTick;
+        const horizon = Math.min(
+          pass.to,
+          pass.from + (horizonTime - pass.time) / secondsPerTick,
         );
-        engine.playNote(
-          track,
-          notePitch(track, n),
-          t0 +
-            (n.start - fromTick) * secondsPerTick +
-            (this.spread.get(n.trackId) ?? NO_SPREAD).delay,
-          seconds,
-          velocity,
-          !!n.palmMute,
-        );
+        for (
+          ;
+          nextPan < pans.length && pans[nextPan].tick < horizon;
+          nextPan++
+        ) {
+          const p = pans[nextPan];
+          engine.schedulePan(
+            song.tracks[p.trackId],
+            p.pan,
+            at(p.tick) + delay(p.trackId),
+          );
+        }
+        const due = dueUntil(notes, next, horizon);
+        for (; next < due; next++) {
+          const n = notes[next];
+          if (isSilenced(n.trackId)) continue;
+          const track = song.tracks[n.trackId];
+          // A looped note stops at the loop's end, so it doesn't ring into the loop's start.
+          const ticks = loop
+            ? Math.min(n.duration, pass.to - n.start)
+            : n.duration;
+          const { seconds, velocity } = palmMuted(
+            n.palmMute,
+            track,
+            ticks * secondsPerTick,
+            n.velocity,
+          );
+          engine.playNote(
+            track,
+            notePitch(track, n),
+            at(n.start) + delay(n.trackId),
+            seconds,
+            velocity,
+            !!n.palmMute,
+          );
+        }
+        if (!loop || horizon < pass.to) return;
+        // The horizon reaches past the loop's end: carry on with the next pass, back at the loop's start.
+        const time = at(pass.to);
+        const startBar = m.barAt(loop.start);
+        for (const id of Object.keys(song.tracks))
+          engine.schedulePan(
+            song.tracks[id],
+            panAt(song, id, startBar),
+            time + delay(id),
+          );
+        pass = { from: loop.start, to: loop.end, time };
+        passes.push(pass);
+        next = firstNote(loop.start);
+        nextPan = firstPan(loop.start);
       }
     };
     schedule();
@@ -184,9 +242,15 @@ export class Player {
             : null;
         if (b !== beat) countIn!.onCount((beat = b));
       }
-      const tick = Math.max(fromTick, tickAt(now));
+      // The pass sounding now: the last one that has started.
+      while (passes.length > 1 && passes[1].time <= now) passes.shift();
+      const shown = passes[0];
+      const tick = Math.min(
+        shown.to,
+        Math.max(shown.from, shown.from + (now - shown.time) / secondsPerTick),
+      );
       this.playBar = m.barAt(tick);
-      if (now >= t0 && tick >= endTick) {
+      if (!loop && now >= t0 && tick >= endTick) {
         this.finish();
         return;
       }

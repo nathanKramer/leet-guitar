@@ -15,6 +15,7 @@ import {
   type EntrySurface,
   type PlaybackSpeed,
 } from "./editorStore";
+import { describeLoop, loopRange } from "./loop";
 import { rowLayout } from "./rows";
 import { docStore, editor, player, saveCountIn, saveEntry } from "../session";
 
@@ -446,7 +447,21 @@ function startPlayback(from: number, countIn: boolean) {
   const s = song();
   // Slowing down is done by playing the song at a lower tempo (the count-in slows with it).
   const atSpeed = { ...s, meta: { ...s.meta, bpm: s.meta.bpm * ed().speed } };
-  editor.set({ playing: true, playhead: from, countBeat: null });
+  const loop = ed().loop ? loopRange(s, ed()) : null;
+  const ended = () =>
+    editor.set({
+      playing: false,
+      playhead: null,
+      countBeat: null,
+      playingLoop: null,
+    });
+  editor.set({
+    playing: true,
+    playhead:
+      loop && (from < loop.start || from >= loop.end) ? loop.start : from,
+    countBeat: null,
+    playingLoop: loop,
+  });
   player
     .play(
       atSpeed,
@@ -454,34 +469,60 @@ function startPlayback(from: number, countIn: boolean) {
       // Read at scheduling time, so muting or soloing during playback takes effect straight away.
       (trackId) => !isAudible(trackId),
       (tick) => editor.set({ playhead: tick }),
-      () => editor.set({ playing: false, playhead: null, countBeat: null }),
-      countIn
-        ? { onCount: (countBeat) => editor.set({ countBeat }) }
-        : undefined,
+      ended,
+      {
+        countIn: countIn
+          ? { onCount: (countBeat) => editor.set({ countBeat }) }
+          : undefined,
+        loop: loop ?? undefined,
+      },
     )
     .catch((err: unknown) => {
       console.error(err);
-      editor.set({ playing: false, playhead: null, countBeat: null });
+      ended();
       notify("Playback failed to start.");
     });
 }
 
-/** Change the playback speed. During playback, carries on from the playhead at the new speed. */
-export function setSpeed(speed: PlaybackSpeed) {
-  if (speed === ed().speed) return;
-  editor.set({ speed });
+/** Turn loop playback on or off. During playback, carries on from the playhead, looping or not. */
+export function toggleLoop() {
+  const loop = !ed().loop;
+  editor.set({ loop });
+  const range = loopRange(song(), ed());
+  if (loop && !range) notify("Nothing to loop yet: add some notes first.");
+  else if (loop && range)
+    notify(
+      `Looping ${describeLoop(song(), range)}${ed().playing ? "" : " (press Space to play)"}.`,
+    );
+  restartAtPlayhead();
+}
+
+/** Restart playback from where it is, picking up changed settings (speed, loop). Does nothing when stopped. */
+function restartAtPlayhead() {
   const { playing, playhead, countBeat } = ed();
   if (!playing) return;
-  // Mid count-in, start the count again at the new speed; otherwise carry on without one.
+  // Mid count-in, start the count again; otherwise carry on without one.
   startPlayback(
     countBeat ? ed().cursor : Math.floor(playhead ?? ed().cursor),
     countBeat !== null,
   );
 }
 
+/** Change the playback speed. During playback, carries on from the playhead at the new speed. */
+export function setSpeed(speed: PlaybackSpeed) {
+  if (speed === ed().speed) return;
+  editor.set({ speed });
+  restartAtPlayhead();
+}
+
 export function stop() {
   player.stop();
-  editor.set({ playing: false, playhead: null, countBeat: null });
+  editor.set({
+    playing: false,
+    playhead: null,
+    countBeat: null,
+    playingLoop: null,
+  });
 }
 
 export function toggleCountIn() {

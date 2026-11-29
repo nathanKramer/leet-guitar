@@ -6,38 +6,24 @@ import {
   type EditorState,
 } from "../editor/editorStore";
 import { newProject, openProject, saveProject } from "../editor/project";
+import { describeLoop, loopRange } from "../editor/loop";
 import {
   loadSoundFontFile,
   removeSoundFont,
   setSource,
   sound,
-  type SoundSource,
 } from "../editor/sound";
-import { downloadMidi, type ChannelMode } from "../midi/export";
+import { downloadMidi } from "../midi/export";
 import { timeSigBars } from "../editor/arrange";
 import { setMeta } from "../model/commands";
 import { BEAT_UNITS } from "../model/materialize";
 import { meter } from "../model/meter";
-import { isStringed } from "../model/instruments";
-import {
-  BASE_DURATIONS,
-  DURATION_LABELS,
-  DURATION_NAMES,
-} from "../model/durations";
 import type { Song, TimeSig } from "../model/types";
 import { awareness, docStore, editor } from "../session";
 import type { PeerState } from "../sync/awareness";
+import { Menu, MenuItem } from "./Menu";
 
 const SPEED_LABELS = { 1: "1×", 0.5: "½×", 0.25: "¼×" } as const;
-
-const DURATION_KEYS = {
-  whole: "W",
-  half: "H",
-  quarter: "Q",
-  eighth: "E",
-  sixteenth: "S",
-  thirtysecond: "[ / ]",
-} as const;
 
 /** Text input that commits on blur / Enter, so typing doesn't create an edit per keystroke. */
 function CommitInput(props: {
@@ -107,27 +93,10 @@ export function Toolbar({
           title="Song title"
           onCommit={(v) => docStore.transact(setMeta({ title: v }))}
         />
-        <button
-          onClick={newProject}
-          title="Start a new, empty project (Ctrl+Z undoes this)"
-        >
-          New
-        </button>
-        <button
-          onClick={() => void openProject()}
-          title="Open a project file (Ctrl+O), or drop one on the page"
-        >
-          Open…
-        </button>
-        <button
-          onClick={() => void saveProject()}
-          title="Save the project to a file (Ctrl+S; Ctrl+Shift+S to save as)"
-        >
-          Save
-        </button>
+        <FileMenu song={song} />
       </div>
 
-      <div className="group">
+      <div className="group transport">
         <button
           className="primary"
           onClick={act.togglePlay}
@@ -138,6 +107,14 @@ export function Toolbar({
             : ed.playing
               ? "■ Stop"
               : "▶ Play"}
+        </button>
+        <button
+          className={ed.loop ? "seg active" : "seg"}
+          onClick={act.toggleLoop}
+          aria-pressed={ed.loop}
+          title={loopTitle(song, ed)}
+        >
+          ⟳ Loop
         </button>
         <button
           className={ed.countIn ? "seg active" : "seg"}
@@ -182,107 +159,117 @@ export function Toolbar({
         <TimeSigControl song={song} ed={ed} />
       </div>
 
-      <div className="group" role="radiogroup" aria-label="Note value">
-        {BASE_DURATIONS.map((d) => (
-          <button
-            key={d}
-            className={ed.base === d ? "seg active" : "seg"}
-            onClick={() => act.setDuration(d)}
-            title={`${DURATION_NAMES[d]} note (${DURATION_KEYS[d]}; [ / ] for shorter / longer)`}
-          >
-            {DURATION_LABELS[d]}
-          </button>
-        ))}
-        <button
-          className={ed.triplet ? "seg active triplet" : "seg triplet"}
-          onClick={act.toggleTriplet}
-          title="Triplet: 3 notes in the time of 2 (T)"
-        >
-          ³ Triplet
-        </button>
-        <button
-          className={ed.dotted ? "seg active dotted" : "seg dotted"}
-          onClick={act.toggleDotted}
-          title="Dotted: one and a half times the note value (.)"
-        >
-          • Dotted
-        </button>
-        <button
-          className={ed.chordMode ? "seg active" : "seg"}
-          onClick={() => editor.set((s) => ({ chordMode: !s.chordMode }))}
-          title="Chord mode: placing a note doesn't advance the cursor (C, or hold Shift)"
-        >
-          Chord
-        </button>
-        <PalmMuteButton song={song} ed={ed} />
-      </div>
-
       <div className="group">
         <button
+          className="ghost"
           onClick={act.undo}
           disabled={!docStore.canUndo}
           title="Undo (Ctrl+Z)"
+          aria-label="Undo"
         >
           ↶
         </button>
         <button
+          className="ghost"
           onClick={act.redo}
           disabled={!docStore.canRedo}
           title="Redo (Ctrl+Shift+Z)"
+          aria-label="Redo"
         >
           ↷
         </button>
-        <button
-          onClick={() => act.stepBarsPerRow(1)}
-          title="Zoom out: more bars per row"
-        >
-          −
-        </button>
-        <span className="muted bars-per-row" title="Bars per timeline row">
-          {barsLabel(ed.barsPerRow)}/row
-        </span>
-        <button
-          onClick={() => act.stepBarsPerRow(-1)}
-          title="Zoom in: fewer bars per row"
-        >
-          +
-        </button>
       </div>
 
-      <div className="group">
-        <select
-          value={ed.midiMode}
-          onChange={(e) =>
-            editor.set({ midiMode: e.target.value as ChannelMode })
-          }
-          title="MIDI channel layout"
+      <div className="group toolbar-end">
+        <SoundMenu />
+        <button
+          className="ghost help-btn"
+          onClick={() => editor.set({ help: true })}
+          title="Keyboard shortcuts (?)"
+          aria-label="Keyboard shortcuts"
         >
-          <option value="per-track">1 channel / track</option>
-          <option value="per-string">1 channel / string</option>
-        </select>
-        <button onClick={() => downloadMidi(song, ed.midiMode)}>
-          Export MIDI
+          ?
         </button>
-      </div>
-
-      <SoundControl />
-
-      <div
-        className="group peers"
-        title="People editing this document (open another tab to try it)"
-      >
-        {[awareness.local, ...peers].map((p) => (
-          <span
-            key={p.actor}
-            className="avatar"
-            style={{ background: p.color }}
-            title={p.name}
-          >
-            {p.name.replace("Guest ", "").slice(0, 2).toUpperCase()}
-          </span>
-        ))}
+        <div
+          className="peers"
+          title="People editing this document (open another tab to try it)"
+        >
+          {[awareness.local, ...peers].map((p) => (
+            <span
+              key={p.actor}
+              className="avatar"
+              style={{ background: p.color }}
+              title={p.name}
+            >
+              {p.name.replace("Guest ", "").slice(0, 2).toUpperCase()}
+            </span>
+          ))}
+        </div>
       </div>
     </header>
+  );
+}
+
+function loopTitle(song: Song, ed: EditorState) {
+  const range = ed.playingLoop ?? loopRange(song, ed);
+  const what = range
+    ? describeLoop(song, range)
+    : "the selected bars, or the whole song";
+  return `Loop playback: repeat ${what} until stopped (L). Select notes or bars to loop just those.`;
+}
+
+function FileMenu({ song }: { song: Song }) {
+  return (
+    <Menu label="File" className="ghost" title="New, open, save and export">
+      {(close) => {
+        const pick = (fn: () => void) => () => {
+          close();
+          fn();
+        };
+        return (
+          <>
+            <MenuItem
+              onSelect={pick(newProject)}
+              title="Start a new, empty project (Ctrl+Z undoes this)"
+            >
+              New
+            </MenuItem>
+            <MenuItem
+              onSelect={pick(() => void openProject())}
+              shortcut="Ctrl O"
+              title="Open a project file, or drop one on the page"
+            >
+              Open…
+            </MenuItem>
+            <MenuItem
+              onSelect={pick(() => void saveProject())}
+              shortcut="Ctrl S"
+            >
+              Save
+            </MenuItem>
+            <MenuItem
+              onSelect={pick(() => void saveProject(true))}
+              shortcut="Ctrl Shift S"
+            >
+              Save as…
+            </MenuItem>
+            <hr />
+            <MenuItem
+              onSelect={pick(() => downloadMidi(song, "per-track"))}
+              title="One MIDI channel per track"
+            >
+              Export MIDI
+            </MenuItem>
+            <MenuItem
+              onSelect={pick(() => downloadMidi(song, "per-string"))}
+              title="One MIDI channel per guitar string: the layout MIDI guitar controllers and many tab editors use"
+            >
+              Export MIDI, 1 channel per string
+            </MenuItem>
+          </>
+        );
+      }}
+    </Menu>
   );
 }
 
@@ -333,55 +320,66 @@ function TimeSigControl({ song, ed }: { song: Song; ed: EditorState }) {
   );
 }
 
-/** Palm mute toggle for the selected guitar/bass notes; lit when they're all palm muted. */
-function PalmMuteButton({ song, ed }: { song: Song; ed: EditorState }) {
-  const track = song.tracks[ed.trackId];
-  if (!track || !isStringed(track.kind)) return null;
-  const sel = ed.selection.map((id) => song.notes[id]).filter(Boolean);
-  const on = sel.length > 0 && sel.every((n) => n.palmMute);
-  return (
-    <button
-      className={on ? "seg active" : "seg"}
-      onClick={act.togglePalmMute}
-      disabled={!sel.length}
-      title="Palm mute the selected notes (P)"
-    >
-      P.M.
-    </button>
-  );
-}
-
 /** Built-in synth vs a SoundFont loaded from disk (local preference, not synced). */
-function SoundControl() {
+function SoundMenu() {
   const st = useStore(sound);
   const fileRef = useRef<HTMLInputElement>(null);
+  const current =
+    st.source === "soundfont" && st.fontName ? st.fontName : "Built-in synth";
   return (
-    <div
-      className="group sound"
-      title="Playback sound. A SoundFont is loaded from your computer and kept in this browser only."
-    >
-      <label className="field">
-        Sound
-        <select
-          value={st.source}
-          disabled={st.loading}
-          onChange={(e) => setSource(e.target.value as SoundSource)}
-        >
-          <option value="builtin">Built-in synth</option>
-          {st.fontName && <option value="soundfont">{st.fontName}</option>}
-        </select>
-      </label>
-      <button disabled={st.loading} onClick={() => fileRef.current?.click()}>
-        {st.loading ? "Loading…" : st.fontName ? "Replace…" : "Load SoundFont…"}
-      </button>
-      {st.fontName && !st.loading && (
-        <button
-          onClick={() => void removeSoundFont()}
-          title="Remove the SoundFont from this browser"
-        >
-          ×
-        </button>
-      )}
+    <div className="sound">
+      <Menu
+        label={st.loading ? "Loading…" : `♪ ${current}`}
+        className="ghost sound-btn"
+        disabled={st.loading}
+        width={300}
+        title="Playback sound. A SoundFont is loaded from your computer and kept in this browser only."
+      >
+        {(close) => (
+          <>
+            <MenuItem
+              checked={st.source === "builtin"}
+              onSelect={() => {
+                close();
+                setSource("builtin");
+              }}
+            >
+              Built-in synth
+            </MenuItem>
+            {st.fontName && (
+              <MenuItem
+                checked={st.source === "soundfont"}
+                onSelect={() => {
+                  close();
+                  setSource("soundfont");
+                }}
+              >
+                {st.fontName}
+              </MenuItem>
+            )}
+            <hr />
+            <MenuItem
+              onSelect={() => {
+                close();
+                fileRef.current?.click();
+              }}
+              title="Pick an .sf2, .sf3 or .dls file from your computer"
+            >
+              {st.fontName ? "Replace SoundFont…" : "Load SoundFont…"}
+            </MenuItem>
+            {st.fontName && (
+              <MenuItem
+                onSelect={() => {
+                  close();
+                  void removeSoundFont();
+                }}
+              >
+                Remove SoundFont from this browser
+              </MenuItem>
+            )}
+          </>
+        )}
+      </Menu>
       <input
         ref={fileRef}
         type="file"
@@ -400,12 +398,4 @@ function SoundControl() {
       )}
     </div>
   );
-}
-
-/** "4 bars", "1 bar", "½ bar", "¼ bar". */
-function barsLabel(n: number) {
-  const fraction: Record<number, string> = { 0.5: "½", 0.25: "¼" };
-  return n >= 1
-    ? `${n} ${n === 1 ? "bar" : "bars"}`
-    : `${fraction[n] ?? n} bar`;
 }

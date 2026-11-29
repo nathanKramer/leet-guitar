@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { BaseDuration } from "../model/durations";
-import type { ChannelMode } from "../midi/export";
 import type { Block } from "../model/arrange";
 import type { ID } from "../model/types";
+import type { TickRange } from "./loop";
 
 /**
  * The arrangement view's selection. `anchor` is where a Shift+arrow or drag selection grows from; `focus` is the
@@ -45,11 +45,14 @@ export interface EditorState {
   barsPerRow: number;
   /** Measured width (px) of the timeline. */
   rowWidth: number;
-  midiMode: ChannelMode;
   /** Play a bar of metronome clicks before playback starts. */
   countIn: boolean;
   /** Playback plays at this fraction of the song's tempo. A local listening choice; the song's BPM is unchanged. */
   speed: PlaybackSpeed;
+  /** Loop playback: repeat the selected bars (or the whole song) until stopped. */
+  loop: boolean;
+  /** The stretch being looped right now, or null when not playing a loop. */
+  playingLoop: TickRange | null;
   /** The count-in beat being clicked right now (1, 2, …), or null when not counting in. */
   countBeat: number | null;
   /** Tracks silenced during playback (a local listening choice, not part of the song). */
@@ -61,6 +64,8 @@ export interface EditorState {
    * Null until chosen: each track uses its own (fretboard for guitar and bass, keys for piano).
    */
   entry: EntrySurface | null;
+  /** The keyboard shortcuts overlay is open. */
+  help: boolean;
   /** A short message for the status bar (e.g. what a paste had to change); clears itself. */
   notice: string | null;
 }

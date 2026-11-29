@@ -27,7 +27,7 @@ npm run build
   string, and never gets shorter than one grid step.
 - **Rows**: the song is laid out in rows of 4 bars, stacked like a page and scrolled vertically; click anywhere in
   any row to put the cursor there. `PgUp`/`PgDn` move the cursor a row, and the view follows the cursor (and the
-  playhead during playback). The toolbar's −/+ sets bars per row (1, 2, 4 or 8); with short note values on a
+  playhead during playback). The −/+ beside the note values sets bars per row (1, 2, 4 or 8); with short note values on a
   narrow window, fewer bars per row make the grid easier to click. Notes that run past the end of a row
   continue at the start of the next (drawn dashed).
 - **Arrangement**: the **Arrange** tab (above the editor) shows the whole song bar by bar: one row per track, one
@@ -54,6 +54,13 @@ npm run build
 - **Count-in**: playback starts with one bar of metronome clicks in the song's time signature and tempo (seven
   eighth-note clicks in 7/8), the first one higher. The Play button counts the beats. **Count-in** in the toolbar
   turns it off or on; the setting is remembered in this browser.
+- **Loop**: **Loop** in the toolbar (or `L`) repeats a stretch of the song until you stop: the whole bars the
+  selected notes span (in the arrangement, the selected blocks' bars), or with nothing selected, the whole song.
+  The looped bars are shaded green in the timeline's ruler and the arrangement's bar numbers. If playback starts
+  outside them it jumps to the loop's start; notes still ringing at the loop's end are cut off there. The loop is
+  fixed when playback starts, so changing the selection mid-loop takes effect the next time you play.
+- **Shortcuts**: press `?` (or the **?** button at the top right) for every keyboard shortcut, grouped by task.
+  The status bar shows the few that matter most in the current view.
 - **Note values**: `W` `H` `Q` `E` `S`, `T` toggles triplet, `.` toggles dotted (one and a half times as long). Changing the value resizes any selected notes, including
   the one you just entered; if they end at the cursor, the cursor moves with them. Press `Esc` first to change the
   value for the next note only.
@@ -61,7 +68,7 @@ npm run build
 - `←/→` step the cursor and select (and hear) the note or chord that starts there · `Shift+←/→` grow (or shrink) the selection from where you started, taking in every note the cursor passes over · `↑/↓` cursor string · `Shift+↑/↓` fret ±1 · `Alt+←/→` move notes in time ·
   `Alt+↑/↓` move notes to the adjacent string at the same pitch · `Space` play · `Del` delete (deleting one note selects the one before it) ·
   `Ctrl+Z / Ctrl+Shift+Z` undo/redo · `Ctrl+A/C/X/V` select all, copy, cut, paste at the cursor.
-- **Palm muting**: `P` (or **P.M.** in the toolbar) palm mutes the selected guitar or bass notes, or unmutes them if
+- **Palm muting**: `P` (or **P.M.** beside the note values) palm mutes the selected guitar or bass notes, or unmutes them if
   they all are already. The timeline marks them as in tab: "P.M. - - -|" above the strings, one span per run of
   muted notes. Palm-muted notes are damped: they ring for at most 0.2 s and play a little softer. With a SoundFont,
   clean and acoustic guitars also switch to General MIDI's muted guitar sound (program 28) for those notes, so
@@ -119,21 +126,21 @@ npm run build
 - **Drums**: a drum track swaps the fretboard for pads (Crash, Ride, Open hat, Hi-hat, three toms, Snare, Kick).
   Click a pad or press `1`–`9` to add a hit at the cursor (Shift-click to stack), or click an empty cell in the
   timeline to add a hit there, step-sequencer style. `Alt+↑/↓` moves hits to another kit piece.
-- **Sound**: playback uses a built-in synth by default. **Load SoundFont…** picks an `.sf2`, `.sf3` or `.dls` file
+- **Sound**: playback uses a built-in synth by default. **Load SoundFont…** in the **♪** sound menu (top right) picks an `.sf2`, `.sf3` or `.dls` file
   from your computer for more realistic sound; the app never downloads or hosts one. The file is kept in this
-  browser (IndexedDB) for next time, you can switch back to the built-in synth from the **Sound** menu, and **×**
-  removes it. This is a local setting and isn't shared with collaborators. With a SoundFont loaded, the instrument
+  browser (IndexedDB) for next time, you can switch back to the built-in synth from the same menu, which can also
+  remove it. This is a local setting and isn't shared with collaborators. With a SoundFont loaded, the instrument
   menu on the selected track is audible: guitar tones (nylon, steel, clean, overdrive, distortion, …), bass tones
   (finger, pick, fretless, slap, synth, …), piano-family sounds (grand, electric grand, Rhodes, harpsichord, …) or
   drum kits
   (standard, room, jazz, brush, …). The choice is saved in the song and included in MIDI exports.
-- **Projects**: **Save** (`Ctrl+S`) writes the whole song to a `.leetguitar` file, and **Open…** (`Ctrl+O`, or
+- **Projects**: the **File** menu holds New, Open, Save, Save as and MIDI export. **Save** (`Ctrl+S`) writes the whole song to a `.leetguitar` file, and **Open…** (`Ctrl+O`, or
   drop a file on the page) loads one. **New** starts a blank song with one guitar track. In Chromium browsers Save then keeps writing to that same file
   (`Ctrl+Shift+S` saves a copy elsewhere); in other browsers Save downloads a copy. Opening or starting a project replaces the
   current song for everyone editing it, as one edit that `Ctrl+Z` undoes. The song is also kept in this browser
   automatically, so files are for backups, moving between machines and sharing. A project keeps everything; MIDI
   export leaves out strings and frets, tunings, track kinds and names.
-- **Export MIDI**: one channel per guitar track, or one channel per string (the layout MIDI guitar controllers and
+- **Export MIDI** (in the **File** menu): one channel per guitar track, or one channel per string (the layout MIDI guitar controllers and
   many tab editors use). Drum tracks always go on channel 10, the General MIDI drum channel.
 
 Open the same URL in a second tab to see live collaboration: edits and cursors sync between tabs. Use `#doc=<name>`

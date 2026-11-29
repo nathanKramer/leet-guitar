@@ -111,18 +111,52 @@ input.title {
   min-width: 40px;
   font-variant-numeric: tabular-nums;
 }
+/* Switched-on toggles and the chosen option in a group: tinted, so only the primary action (Play) is solid. */
 .seg.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel-2));
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--border));
+  color: var(--accent);
   font-weight: 600;
+}
+/* Quiet buttons for file actions, undo/redo and zoom: no box until hovered. */
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+button.ghost:hover:not(:disabled),
+button.ghost[aria-expanded="true"] {
+  background: var(--panel-2);
+  border-color: var(--border);
+  color: var(--text);
 }
 .speed {
   display: flex;
   gap: 2px;
 }
-.peers {
+.toolbar-end {
   margin-left: auto;
+}
+.peers {
+  display: flex;
+  gap: 4px;
+  margin-left: 6px;
+}
+.help-btn {
+  width: 30px;
+  padding: 0;
+  font-weight: 700;
+}
+.sound {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sound-btn {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .avatar {
   display: inline-grid;
@@ -501,6 +535,21 @@ main > * {
 }
 .keys {
   margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+button.link {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: inherit;
+}
+button.link:hover {
+  color: var(--text);
 }
 kbd {
   font-family: ui-monospace, monospace;
@@ -1219,4 +1268,189 @@ button.danger:hover:not(:disabled) {
   stroke: var(--muted);
   fill: var(--muted);
   opacity: 0.6;
+}
+
+/* Loop playback: the looped bars, marked in the timeline's ruler and the arrangement's bar numbers. */
+.tl-loop {
+  fill: var(--playhead);
+  fill-opacity: 0.18;
+  pointer-events: none;
+}
+
+/* Dropdown menus (File, Sound) */
+.menu {
+  position: relative;
+}
+.menu-caret {
+  font-size: 10px;
+  opacity: 0.7;
+}
+.menu-pop {
+  position: fixed;
+  z-index: 30;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.menu-pop hr {
+  width: 100%;
+  margin: 5px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  height: 30px;
+}
+.menu-item:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.menu-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-check {
+  width: 12px;
+  color: var(--accent);
+}
+.menu-item kbd {
+  color: var(--muted);
+}
+
+/* Editor tools: note value etc., beside the Edit / Arrange tabs */
+.note-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
+}
+.seg-group {
+  display: flex;
+  gap: 3px;
+}
+.seg-group .seg {
+  position: relative;
+}
+/* The key that picks a note value, tucked into the button's corner. */
+.seg-group .seg:has(.key-hint) {
+  padding-right: 13px;
+}
+.key-hint {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.55;
+}
+.view-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.zoom button {
+  width: 28px;
+  padding: 0;
+}
+
+/* Keyboard shortcuts overlay */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.modal {
+  width: min(920px, 100%);
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  outline: none;
+}
+.modal > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.modal h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.shortcut-groups {
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+  columns: 280px;
+  column-gap: 32px;
+}
+.shortcut-groups section {
+  break-inside: avoid;
+  margin-bottom: 18px;
+}
+.shortcut-groups section.elsewhere {
+  opacity: 0.6;
+}
+.shortcut-groups h3 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.shortcut-groups h3 .muted {
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.shortcut-groups dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.shortcut-groups dl > div {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.shortcut-groups dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.shortcut-groups dd {
+  margin: 0;
+  color: var(--text);
 }

@@ -4,6 +4,8 @@ import { DrumPads } from "./components/DrumPads";
 import { Fretboard } from "./components/Fretboard";
 import { PianoKeys } from "./components/PianoKeys";
 import { Timeline } from "./components/Timeline";
+import { NoteTools, ZoomControl } from "./components/EditTools";
+import { Shortcuts } from "./components/Shortcuts";
 import { Toolbar } from "./components/Toolbar";
 import { TrackList } from "./components/TrackList";
 import { entrySurface, selectTrack, setEntry } from "./editor/actions";
@@ -25,6 +27,34 @@ function position(song: Song, tick: number) {
   const into = tick - m.barStart(bar);
   const sub = into % beat;
   return `${bar + 1}.${Math.floor(into / beat) + 1}${sub ? ` +${sub}t` : ""}`;
+}
+
+/** The few keys worth knowing in the current view, for the status bar ("?" lists the rest). */
+function hints(song: Song, ed: EditorState): [string, string][] {
+  if (ed.view === "arrange")
+    return [
+      ["Enter", "edit block"],
+      ["Ctrl D", "duplicate"],
+      ["Space", "play"],
+    ];
+  const kind = song.tracks[ed.trackId]?.kind;
+  if (kind === "drums")
+    return [
+      ["1–9", "pads"],
+      ["W H Q E S", "note value"],
+      ["Space", "play"],
+    ];
+  if (kind === "piano")
+    return [
+      ["↑↓", "key"],
+      ["W H Q E S", "note value"],
+      ["Space", "play"],
+    ];
+  return [
+    ["0–9", "type fret"],
+    ["W H Q E S", "note value"],
+    ["Space", "play"],
+  ];
 }
 
 /** The surface for entering notes on the current track. */
@@ -63,7 +93,7 @@ function EntrySwitch({ song, ed }: { song: Song; ed: EditorState }) {
   );
   return (
     <div className="entry-switch" role="radiogroup" aria-label="Enter notes on">
-      <span className="muted">Enter notes on</span>
+      <span className="muted">Enter on</span>
       {choice(
         "fretboard",
         "Fretboard",
@@ -143,7 +173,15 @@ export default function App() {
                 Arrange
               </button>
             </div>
-            {ed.view === "edit" && <EntrySwitch song={song} ed={ed} />}
+            {ed.view === "edit" && (
+              <>
+                <NoteTools song={song} ed={ed} />
+                <div className="view-bar-end">
+                  <ZoomControl ed={ed} />
+                  <EntrySwitch song={song} ed={ed} />
+                </div>
+              </>
+            )}
           </div>
           {ed.view === "arrange" ? (
             <Arrangement song={song} ed={ed} />
@@ -172,44 +210,23 @@ export default function App() {
                 "No selection"
               )}
             </span>
-            {ed.view === "arrange" ? (
-              <span className="keys">
-                <kbd>←→↑↓</kbd> select · <kbd>Shift</kbd> extend / add ·{" "}
-                <kbd>Alt ←→↑↓</kbd> move · <kbd>Ctrl C X V</kbd> copy, cut,
-                paste · <kbd>Ctrl D</kbd> duplicate · <kbd>Del</kbd> clear ·{" "}
-                <kbd>I</kbd> insert bar · <kbd>Shift Del</kbd> remove bars ·{" "}
-                <kbd>Enter</kbd> edit · <kbd>Space</kbd> play
-              </span>
-            ) : song.tracks[ed.trackId]?.kind === "piano" ? (
-              <span className="keys">
-                <kbd>W H Q E S [ ]</kbd> note value · <kbd>T</kbd> triplet ·{" "}
-                <kbd>.</kbd> dotted · <kbd>←→</kbd> cursor · <kbd>Shift ←→</kbd>{" "}
-                extend selection · <kbd>↑↓</kbd> key · <kbd>Alt ↑↓</kbd>{" "}
-                semitone · <kbd>Shift ↑↓</kbd> octave · <kbd>Alt ←→</kbd> move
-                notes · <kbd>PgUp PgDn</kbd> row · <kbd>Space</kbd> play ·{" "}
-                <kbd>Del</kbd> delete
-              </span>
-            ) : song.tracks[ed.trackId]?.kind === "drums" ? (
-              <span className="keys">
-                <kbd>W H Q E S [ ]</kbd> note value · <kbd>T</kbd> triplet ·{" "}
-                <kbd>.</kbd> dotted · <kbd>1-9</kbd> pads · <kbd>←→</kbd> cursor
-                · <kbd>Shift ←→</kbd> extend selection · <kbd>↑↓</kbd> lane ·{" "}
-                <kbd>Alt ←→↑↓</kbd> move hits · <kbd>PgUp PgDn</kbd> row ·{" "}
-                <kbd>Space</kbd> play · <kbd>Del</kbd> delete
-              </span>
-            ) : (
-              <span className="keys">
-                <kbd>W H Q E S [ ]</kbd> note value · <kbd>T</kbd> triplet ·{" "}
-                <kbd>.</kbd> dotted · <kbd>0-9</kbd> type fret · <kbd>←→</kbd>{" "}
-                cursor · <kbd>Shift ←→</kbd> extend selection · <kbd>↑↓</kbd>{" "}
-                string · <kbd>Shift ↑↓</kbd> fret ± · <kbd>Alt ←→↑↓</kbd> move
-                notes · <kbd>P</kbd> palm mute · <kbd>PgUp PgDn</kbd> row ·{" "}
-                <kbd>Space</kbd> play · <kbd>Del</kbd> delete
-              </span>
-            )}
+            <span className="keys">
+              {hints(song, ed).map(([k, what]) => (
+                <span key={k}>
+                  <kbd>{k}</kbd> {what}
+                </span>
+              ))}
+              <button
+                className="link"
+                onClick={() => editor.set({ help: true })}
+              >
+                <kbd>?</kbd> All shortcuts
+              </button>
+            </span>
           </footer>
         </main>
       </div>
+      {ed.help && <Shortcuts song={song} ed={ed} />}
     </div>
   );
 }

@@ -71,6 +71,22 @@ export function handleKeyDown(e: KeyboardEvent) {
     return;
   }
   if (isTyping(e.target)) return;
+  // The shortcuts overlay takes the keyboard while it's open: Esc or ? closes it.
+  if (editor.get().help) {
+    if (e.key === "Escape" || e.key === "?") editor.set({ help: false });
+    if (!mod) e.preventDefault();
+    return;
+  }
+  if (!mod && !e.altKey && e.key === "?") {
+    e.preventDefault();
+    editor.set({ help: true });
+    return;
+  }
+  if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "l") {
+    e.preventDefault();
+    act.toggleLoop();
+    return;
+  }
   if (editor.get().view === "arrange") {
     if (handleArrangeKey(e, mod)) e.preventDefault();
     return;

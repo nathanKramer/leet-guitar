@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isAudible } from "../editor/actions";
 import * as arr from "../editor/arrange";
 import type { EditorState } from "../editor/editorStore";
+import { loopRange } from "../editor/loop";
 import { blockKey, movedTo, usedBars, type Block } from "../model/arrange";
 import { sortedTracks } from "../model/commands";
 import { notePitch } from "../model/drums";
@@ -103,6 +104,7 @@ export function Arrangement({ song, ed }: { song: Song; ed: EditorState }) {
     m.barAt(ed.playhead ?? ed.cursor) + 1,
   );
   const width = bars * CELL_W;
+  const loopBand = ed.playingLoop ?? (ed.loop ? loopRange(song, ed) : null);
   /** Bottom of the last track; below it is empty space for selection boxes. */
   const height = HEAD_H + tracks.length * ROW_H;
   const svgH = Math.max(height + FREE_MIN, viewH);
@@ -479,6 +481,15 @@ export function Arrangement({ song, ed }: { song: Song; ed: EditorState }) {
                 width={whole.count * CELL_W}
                 height={HEAD_H}
                 className="ar-col-sel"
+              />
+            )}
+            {loopBand && (
+              <rect
+                x={tickX(loopBand.start)}
+                y={0}
+                width={tickX(loopBand.end) - tickX(loopBand.start)}
+                height={HEAD_H}
+                className="tl-loop"
               />
             )}
             {Array.from({ length: bars }, (_, b) => (
