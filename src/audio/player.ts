@@ -1,13 +1,13 @@
-import { ticksToSeconds } from '../model/durations';
-import { palmMuted } from '../midi/channels';
-import { notePitch } from '../model/drums';
-import type { ID, Note, Song } from '../model/types';
-import { audio } from './context';
-import type { SoundEngine } from './engine';
-import { meter } from '../model/meter';
-import { panAt, panChanges } from '../model/pan';
-import { countInClicks, scheduleClicks } from './metronome';
-import { NO_SPREAD, trackSpread, type Spread } from './spread';
+import { ticksToSeconds } from "../model/durations";
+import { palmMuted } from "../midi/channels";
+import { notePitch } from "../model/drums";
+import type { ID, Note, Song } from "../model/types";
+import { audio } from "./context";
+import type { SoundEngine } from "./engine";
+import { meter } from "../model/meter";
+import { panAt, panChanges } from "../model/pan";
+import { countInClicks, scheduleClicks } from "./metronome";
+import { NO_SPREAD, trackSpread, type Spread } from "./spread";
 
 /** How far ahead notes are handed to the engine, and how often the scheduler runs. */
 export const LOOKAHEAD_S = 0.2;
@@ -17,7 +17,11 @@ const TICK_MS = 25;
  * Index of the first note at or after `horizonTick`. Notes before it (from `from`) are due for scheduling.
  * `notes` must be sorted by start.
  */
-export function dueUntil(notes: Note[], from: number, horizonTick: number): number {
+export function dueUntil(
+  notes: Note[],
+  from: number,
+  horizonTick: number,
+): number {
   let i = from;
   while (i < notes.length && notes[i].start < horizonTick) i++;
   return i;
@@ -72,7 +76,9 @@ export class Player {
     const song = this.song;
     if (!song) return;
     const bar = this.playBar ?? this.cursorBar;
-    const pans = new Map(Object.keys(song.tracks).map((id) => [id, panAt(song, id, bar)]));
+    const pans = new Map(
+      Object.keys(song.tracks).map((id) => [id, panAt(song, id, bar)]),
+    );
     this.engine.mix(song, this.spread, pans);
   }
 
@@ -103,20 +109,31 @@ export class Player {
     const start = ctx.currentTime + 0.08;
     // Count in with the time signature of the bar playback starts in.
     const m = meter(song);
-    const count = countIn ? countInClicks({ ...song.meta, ...m.sigAt(m.barAt(fromTick)) }) : null;
+    const count = countIn
+      ? countInClicks({ ...song.meta, ...m.sigAt(m.barAt(fromTick)) })
+      : null;
     if (count) this.cancelClicks = scheduleClicks(count.clicks, start);
     const t0 = start + (count?.seconds ?? 0);
     // Start at the pans of the bar playback starts in; later pan changes are scheduled as they come due.
     this.playBar = m.barAt(fromTick);
     this.remix();
     const pans = Object.keys(song.tracks)
-      .flatMap((id) => panChanges(song, id).map((p) => ({ trackId: id, tick: m.barStart(p.bar), pan: p.pan })))
+      .flatMap((id) =>
+        panChanges(song, id).map((p) => ({
+          trackId: id,
+          tick: m.barStart(p.bar),
+          pan: p.pan,
+        })),
+      )
       .filter((p) => p.tick > fromTick)
       .sort((a, b) => a.tick - b.tick);
     const notes = Object.values(song.notes)
       .filter((n) => n.start >= fromTick && song.tracks[n.trackId])
       .sort((a, b) => a.start - b.start);
-    const endTick = notes.reduce((m, n) => Math.max(m, n.start + n.duration), fromTick);
+    const endTick = notes.reduce(
+      (m, n) => Math.max(m, n.start + n.duration),
+      fromTick,
+    );
     const tickAt = (time: number) => fromTick + (time - t0) / secondsPerTick;
 
     let next = 0;
@@ -125,7 +142,10 @@ export class Player {
       const horizon = tickAt(ctx.currentTime + LOOKAHEAD_S);
       for (; nextPan < pans.length && pans[nextPan].tick < horizon; nextPan++) {
         const p = pans[nextPan];
-        const when = t0 + (p.tick - fromTick) * secondsPerTick + (this.spread.get(p.trackId) ?? NO_SPREAD).delay;
+        const when =
+          t0 +
+          (p.tick - fromTick) * secondsPerTick +
+          (this.spread.get(p.trackId) ?? NO_SPREAD).delay;
         engine.schedulePan(song.tracks[p.trackId], p.pan, when);
       }
       const due = dueUntil(notes, next, horizon);
@@ -133,11 +153,18 @@ export class Player {
         const n = notes[next];
         if (isSilenced(n.trackId)) continue;
         const track = song.tracks[n.trackId];
-        const { seconds, velocity } = palmMuted(n.palmMute, track, n.duration * secondsPerTick, n.velocity);
+        const { seconds, velocity } = palmMuted(
+          n.palmMute,
+          track,
+          n.duration * secondsPerTick,
+          n.velocity,
+        );
         engine.playNote(
           track,
           notePitch(track, n),
-          t0 + (n.start - fromTick) * secondsPerTick + (this.spread.get(n.trackId) ?? NO_SPREAD).delay,
+          t0 +
+            (n.start - fromTick) * secondsPerTick +
+            (this.spread.get(n.trackId) ?? NO_SPREAD).delay,
           seconds,
           velocity,
           !!n.palmMute,
@@ -151,7 +178,10 @@ export class Player {
     const frame = () => {
       const now = ctx.currentTime;
       if (count) {
-        const b = now < t0 ? Math.max(1, Math.floor((now - start) / count.beatSeconds) + 1) : null;
+        const b =
+          now < t0
+            ? Math.max(1, Math.floor((now - start) / count.beatSeconds) + 1)
+            : null;
         if (b !== beat) countIn!.onCount((beat = b));
       }
       const tick = Math.max(fromTick, tickAt(now));

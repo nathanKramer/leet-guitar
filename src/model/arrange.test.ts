@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from "vitest";
 import {
   clearBlocks,
   copyBlocks,
@@ -11,24 +11,31 @@ import {
   movedTo,
   pasteBlocks,
   usedBars,
-} from './arrange';
-import { addNote, addTrack, initDocument, sortedTracks } from './commands';
-import { DocumentStore } from './store';
-import type { Song } from './types';
+} from "./arrange";
+import { addNote, addTrack, initDocument, sortedTracks } from "./commands";
+import { DocumentStore } from "./store";
+import type { Song } from "./types";
 
 /** 4/4 at PPQ 480: one bar is 1920 ticks. */
 const BAR = 1920;
 
 function setup() {
-  const s = new DocumentStore({ actor: 'a' });
+  const s = new DocumentStore({ actor: "a" });
   s.transact(initDocument(s.getSong()), { undoable: false });
   const guitar = sortedTracks(s.getSong())[0].id;
-  const drums = addTrack(s.getSong(), 'drums');
+  const drums = addTrack(s.getSong(), "drums");
   s.transact(drums.ops);
   /** One note per bar on the guitar, fret = bar number, plus a kick in bar 0 and bar 2. */
   for (let b = 0; b < 4; b++) {
     s.transact(
-      addNote(s.getSong(), { trackId: guitar, string: 0, fret: b, start: b * BAR, duration: 480, velocity: 96 }).ops,
+      addNote(s.getSong(), {
+        trackId: guitar,
+        string: 0,
+        fret: b,
+        start: b * BAR,
+        duration: 480,
+        velocity: 96,
+      }).ops,
     );
   }
   for (const b of [0, 2]) {
@@ -54,8 +61,8 @@ function layout(song: Song, trackId: string) {
     .map((n) => [Math.floor(n.start / BAR), n.start % BAR, n.fret]);
 }
 
-describe('arranging bars', () => {
-  it('moves a bar earlier, in every track', () => {
+describe("arranging bars", () => {
+  it("moves a bar earlier, in every track", () => {
     const { s, guitar, drums } = setup();
     s.transact(moveBars(s.getSong(), { first: 2, count: 1 }, 0));
     expect(layout(s.getSong(), guitar).map((n) => n[2])).toEqual([2, 0, 1, 3]);
@@ -65,13 +72,13 @@ describe('arranging bars', () => {
     ]);
   });
 
-  it('moves several bars later', () => {
+  it("moves several bars later", () => {
     const { s, guitar } = setup();
     s.transact(moveBars(s.getSong(), { first: 0, count: 2 }, 4));
     expect(layout(s.getSong(), guitar).map((n) => n[2])).toEqual([2, 3, 0, 1]);
   });
 
-  it('leaves the song alone when dropped onto itself, and undoes in one step', () => {
+  it("leaves the song alone when dropped onto itself, and undoes in one step", () => {
     const { s, guitar } = setup();
     expect(moveBars(s.getSong(), { first: 1, count: 2 }, 2)).toEqual([]);
     expect(movedTo({ first: 1, count: 2 }, 3)).toBeNull();
@@ -81,14 +88,16 @@ describe('arranging bars', () => {
     expect(layout(s.getSong(), guitar)).toEqual(before);
   });
 
-  it('duplicates bars straight after themselves', () => {
+  it("duplicates bars straight after themselves", () => {
     const { s, guitar, drums } = setup();
     s.transact(duplicateBars(s.getSong(), { first: 1, count: 2 }));
-    expect(layout(s.getSong(), guitar).map((n) => n[2])).toEqual([0, 1, 2, 1, 2, 3]);
+    expect(layout(s.getSong(), guitar).map((n) => n[2])).toEqual([
+      0, 1, 2, 1, 2, 3,
+    ]);
     expect(layout(s.getSong(), drums).map((n) => n[0])).toEqual([0, 2, 4]);
   });
 
-  it('inserts and deletes bars', () => {
+  it("inserts and deletes bars", () => {
     const { s, guitar } = setup();
     s.transact(insertBars(s.getSong(), 1));
     expect(layout(s.getSong(), guitar).map((n) => n[0])).toEqual([0, 2, 3, 4]);
@@ -101,7 +110,7 @@ describe('arranging bars', () => {
     expect(usedBars(s.getSong())).toBe(3);
   });
 
-  it('cuts a ringing note short when its bar moves in front of a note on the same string', () => {
+  it("cuts a ringing note short when its bar moves in front of a note on the same string", () => {
     const { s, guitar } = setup();
     const long = addNote(s.getSong(), {
       trackId: guitar,
@@ -113,7 +122,14 @@ describe('arranging bars', () => {
     });
     s.transact(long.ops);
     s.transact(
-      addNote(s.getSong(), { trackId: guitar, string: 1, fret: 9, start: 1 * BAR, duration: 480, velocity: 96 }).ops,
+      addNote(s.getSong(), {
+        trackId: guitar,
+        string: 1,
+        fret: 9,
+        start: 1 * BAR,
+        duration: 480,
+        velocity: 96,
+      }).ops,
     );
     // Bar 3 (with the two-bar note) moves to the front: it would ring through bar 1's note on string 1.
     s.transact(moveBars(s.getSong(), { first: 3, count: 1 }, 0));
@@ -125,11 +141,17 @@ describe('arranging bars', () => {
   });
 });
 
-describe('arranging blocks (one track, one bar)', () => {
-  it('moves a block within its track, replacing the destination and leaving the source empty', () => {
+describe("arranging blocks (one track, one bar)", () => {
+  it("moves a block within its track, replacing the destination and leaving the source empty", () => {
     const { s, guitar, drums } = setup();
     const tracks = sortedTracks(s.getSong());
-    const r = moveBlocks(s.getSong(), tracks, [{ trackId: guitar, bar: 0 }], 0, 2);
+    const r = moveBlocks(
+      s.getSong(),
+      tracks,
+      [{ trackId: guitar, bar: 0 }],
+      0,
+      2,
+    );
     s.transact(r.ops);
     expect(layout(s.getSong(), guitar).map((n) => [n[0], n[2]])).toEqual([
       [1, 1],
@@ -141,7 +163,7 @@ describe('arranging blocks (one track, one bar)', () => {
     expect(r.blocks).toEqual([{ trackId: guitar, bar: 2 }]);
   });
 
-  it('copies blocks with their shape and pastes them over other blocks', () => {
+  it("copies blocks with their shape and pastes them over other blocks", () => {
     const { s, guitar, drums } = setup();
     const tracks = sortedTracks(s.getSong());
     const clip = copyBlocks(
@@ -165,27 +187,46 @@ describe('arranging blocks (one track, one bar)', () => {
     expect(layout(s.getSong(), drums).map((n) => n[0])).toEqual([0]); // bar 2's kick replaced by the empty block
   });
 
-  it('refuses to put drum hits on a pitched track', () => {
+  it("refuses to put drum hits on a pitched track", () => {
     const { s, drums } = setup();
     const tracks = sortedTracks(s.getSong());
-    const r = moveBlocks(s.getSong(), tracks, [{ trackId: drums, bar: 0 }], -1, 0);
+    const r = moveBlocks(
+      s.getSong(),
+      tracks,
+      [{ trackId: drums, bar: 0 }],
+      -1,
+      0,
+    );
     expect(r.refused).toBe(1);
     expect(r.blocks).toEqual([]);
   });
 
-  it('carries a guitar block to a bass track by pitch', () => {
+  it("carries a guitar block to a bass track by pitch", () => {
     const { s, guitar } = setup();
-    const bass = addTrack(s.getSong(), 'bass');
+    const bass = addTrack(s.getSong(), "bass");
     s.transact(bass.ops);
     const tracks = sortedTracks(s.getSong());
-    const row = tracks.findIndex((t) => t.id === bass.id) - tracks.findIndex((t) => t.id === guitar);
-    s.transact(moveBlocks(s.getSong(), tracks, [{ trackId: guitar, bar: 3 }], row, 0, true).ops);
-    const notes = Object.values(s.getSong().notes).filter((n) => n.trackId === bass.id);
+    const row =
+      tracks.findIndex((t) => t.id === bass.id) -
+      tracks.findIndex((t) => t.id === guitar);
+    s.transact(
+      moveBlocks(
+        s.getSong(),
+        tracks,
+        [{ trackId: guitar, bar: 3 }],
+        row,
+        0,
+        true,
+      ).ops,
+    );
+    const notes = Object.values(s.getSong().notes).filter(
+      (n) => n.trackId === bass.id,
+    );
     expect(notes).toHaveLength(1);
     expect(notes[0].start).toBe(3 * BAR);
   });
 
-  it('duplicates and clears blocks', () => {
+  it("duplicates and clears blocks", () => {
     const { s, guitar } = setup();
     const tracks = sortedTracks(s.getSong());
     const blocks = [

@@ -1,34 +1,43 @@
 /** Synthesized drum kit (no samples), keyed by General MIDI drum note. */
-import { audio } from './context';
+import { audio } from "./context";
 
-type Voice = 'kick' | 'snare' | 'hat' | 'openhat' | 'crash' | 'ride' | 'tom' | 'clap' | 'click';
+type Voice =
+  | "kick"
+  | "snare"
+  | "hat"
+  | "openhat"
+  | "crash"
+  | "ride"
+  | "tom"
+  | "clap"
+  | "click";
 
 function voiceFor(pitch: number): { voice: Voice; tune?: number } {
   switch (pitch) {
     case 35:
     case 36:
-      return { voice: 'kick' };
+      return { voice: "kick" };
     case 38:
     case 40:
-      return { voice: 'snare' };
+      return { voice: "snare" };
     case 37:
-      return { voice: 'click' };
+      return { voice: "click" };
     case 39:
-      return { voice: 'clap' };
+      return { voice: "clap" };
     case 42:
     case 44:
-      return { voice: 'hat' };
+      return { voice: "hat" };
     case 46:
-      return { voice: 'openhat' };
+      return { voice: "openhat" };
     case 49:
     case 52:
     case 55:
     case 57:
-      return { voice: 'crash' };
+      return { voice: "crash" };
     case 51:
     case 53:
     case 59:
-      return { voice: 'ride' };
+      return { voice: "ride" };
     // Toms, low to high: 41 43 45 47 48 50
     case 41:
     case 43:
@@ -36,9 +45,9 @@ function voiceFor(pitch: number): { voice: Voice; tune?: number } {
     case 47:
     case 48:
     case 50:
-      return { voice: 'tom', tune: 80 + (pitch - 41) * 14 };
+      return { voice: "tom", tune: 80 + (pitch - 41) * 14 };
     default:
-      return { voice: 'click' };
+      return { voice: "click" };
   }
 }
 
@@ -63,7 +72,12 @@ export class DrumSynth {
   }
 
   /** Returns the scheduled sources so playback can stop them. */
-  play(pitch: number, when: number, velocity: number, dest: AudioNode): AudioScheduledSourceNode[] {
+  play(
+    pitch: number,
+    when: number,
+    velocity: number,
+    dest: AudioNode,
+  ): AudioScheduledSourceNode[] {
     const { ctx } = audio();
     const level = Math.max(0.05, velocity / 127);
     const { voice, tune } = voiceFor(pitch);
@@ -77,7 +91,12 @@ export class DrumSynth {
       g.connect(dest);
       return g;
     };
-    const osc = (type: OscillatorType, freq: number, dest: AudioNode, stopAt: number) => {
+    const osc = (
+      type: OscillatorType,
+      freq: number,
+      dest: AudioNode,
+      stopAt: number,
+    ) => {
       const o = ctx.createOscillator();
       o.type = type;
       o.frequency.setValueAtTime(freq, when);
@@ -97,7 +116,12 @@ export class DrumSynth {
       out.push(n);
       return n;
     };
-    const filter = (type: BiquadFilterType, freq: number, dest: AudioNode, q = 1) => {
+    const filter = (
+      type: BiquadFilterType,
+      freq: number,
+      dest: AudioNode,
+      q = 1,
+    ) => {
       const f = ctx.createBiquadFilter();
       f.type = type;
       f.frequency.value = freq;
@@ -106,66 +130,79 @@ export class DrumSynth {
       return f;
     };
     const metal = (dest: AudioNode, stopAt: number) => {
-      for (const r of METAL_RATIOS) osc('square', 40 * r, dest, stopAt);
+      for (const r of METAL_RATIOS) osc("square", 40 * r, dest, stopAt);
     };
     const chokeOpenHat = () => {
       const g = this.openHat?.gain;
       if (!g) return;
-      if ('cancelAndHoldAtTime' in g) g.cancelAndHoldAtTime(when);
+      if ("cancelAndHoldAtTime" in g) g.cancelAndHoldAtTime(when);
       else (g as AudioParam).cancelScheduledValues(when);
       g.setTargetAtTime(0.0001, when, 0.008);
       this.openHat = undefined;
     };
 
     switch (voice) {
-      case 'kick': {
+      case "kick": {
         const g = envelope(1.2, 0.45);
-        const o = osc('sine', 150, g, when + 0.5);
+        const o = osc("sine", 150, g, when + 0.5);
         o.frequency.exponentialRampToValueAtTime(45, when + 0.12);
         break;
       }
-      case 'snare': {
-        noise(filter('highpass', 1200, envelope(0.7, 0.2)), when + 0.25);
-        osc('triangle', 185, envelope(0.5, 0.1), when + 0.15);
+      case "snare": {
+        noise(filter("highpass", 1200, envelope(0.7, 0.2)), when + 0.25);
+        osc("triangle", 185, envelope(0.5, 0.1), when + 0.15);
         break;
       }
-      case 'clap': {
-        noise(filter('bandpass', 1500, envelope(0.8, 0.18), 2), when + 0.2);
+      case "clap": {
+        noise(filter("bandpass", 1500, envelope(0.8, 0.18), 2), when + 0.2);
         break;
       }
-      case 'click': {
-        osc('square', 1800, envelope(0.25, 0.03), when + 0.05);
+      case "click": {
+        osc("square", 1800, envelope(0.25, 0.03), when + 0.05);
         break;
       }
-      case 'tom': {
+      case "tom": {
         const g = envelope(0.9, 0.45);
-        const o = osc('sine', tune ?? 120, g, when + 0.5);
-        o.frequency.exponentialRampToValueAtTime((tune ?? 120) * 0.6, when + 0.3);
+        const o = osc("sine", tune ?? 120, g, when + 0.5);
+        o.frequency.exponentialRampToValueAtTime(
+          (tune ?? 120) * 0.6,
+          when + 0.3,
+        );
         break;
       }
-      case 'hat': {
+      case "hat": {
         chokeOpenHat();
-        metal(filter('highpass', 7000, filter('bandpass', 10000, envelope(0.35, 0.06))), when + 0.1);
+        metal(
+          filter(
+            "highpass",
+            7000,
+            filter("bandpass", 10000, envelope(0.35, 0.06)),
+          ),
+          when + 0.1,
+        );
         break;
       }
-      case 'openhat': {
+      case "openhat": {
         chokeOpenHat();
         const g = envelope(0.35, 0.45);
-        metal(filter('highpass', 7000, filter('bandpass', 10000, g)), when + 0.5);
+        metal(
+          filter("highpass", 7000, filter("bandpass", 10000, g)),
+          when + 0.5,
+        );
         this.openHat = g;
         break;
       }
-      case 'crash': {
+      case "crash": {
         const g = envelope(0.4, 1.6);
-        const hp = filter('highpass', 5000, g);
+        const hp = filter("highpass", 5000, g);
         metal(hp, when + 1.7);
         noise(hp, when + 1.7);
         break;
       }
-      case 'ride': {
+      case "ride": {
         const g = envelope(0.25, 1.1);
-        metal(filter('bandpass', 6000, g, 0.8), when + 1.2);
-        osc('sine', 2400, envelope(0.08, 0.6), when + 0.7);
+        metal(filter("bandpass", 6000, g, 0.8), when + 1.2);
+        osc("sine", 2400, envelope(0.08, 0.6), when + 0.7);
         break;
       }
     }

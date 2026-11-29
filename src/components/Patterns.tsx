@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import * as act from '../editor/actions';
-import type { EditorState } from '../editor/editorStore';
-import { sortedPatterns } from '../model/commands';
-import { canPlace } from '../model/transfer';
-import type { Song, TrackKind } from '../model/types';
-import { useAnchoredPopover } from './popover';
+import { useEffect, useRef, useState } from "react";
+import * as act from "../editor/actions";
+import type { EditorState } from "../editor/editorStore";
+import { sortedPatterns } from "../model/commands";
+import { canPlace } from "../model/transfer";
+import type { Song, TrackKind } from "../model/types";
+import { useAnchoredPopover } from "./popover";
 
-const KIND_LABEL = { guitar: 'Guitar', bass: 'Bass', piano: 'Piano', drums: 'Drums' } as const;
+const KIND_LABEL = {
+  guitar: "Guitar",
+  bass: "Bass",
+  piano: "Piano",
+  drums: "Drums",
+} as const;
 
 /**
  * Saved patterns, under "+ Add track": with notes selected, a name field saves them as a pattern;
@@ -19,16 +24,22 @@ export function Patterns({ song, ed }: { song: Song; ed: EditorState }) {
   const patterns = track ? all.filter((p) => canPlace(p.kind, track.kind)) : [];
   return (
     <div className="patterns">
-      {selected > 0 && <SavePattern key={ed.selection.join()} count={selected} />}
-      <AddPatternMenu patterns={patterns} hidden={all.length - patterns.length} trackKind={track?.kind} />
+      {selected > 0 && (
+        <SavePattern key={ed.selection.join()} count={selected} />
+      )}
+      <AddPatternMenu
+        patterns={patterns}
+        hidden={all.length - patterns.length}
+        trackKind={track?.kind}
+      />
     </div>
   );
 }
 
 function SavePattern({ count }: { count: number }) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState("");
   const save = () => {
-    if (act.savePattern(name)) setName('');
+    if (act.savePattern(name)) setName("");
   };
   return (
     <form
@@ -42,12 +53,16 @@ function SavePattern({ count }: { count: number }) {
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
+          if (e.key === "Escape") (e.target as HTMLInputElement).blur();
         }}
-        placeholder={`Name ${count} note${count === 1 ? '' : 's'} as a pattern`}
+        placeholder={`Name ${count} note${count === 1 ? "" : "s"} as a pattern`}
         aria-label="Pattern name"
       />
-      <button type="submit" disabled={!name.trim()} title="Save the selected notes as a pattern">
+      <button
+        type="submit"
+        disabled={!name.trim()}
+        title="Save the selected notes as a pattern"
+      >
         Save
       </button>
     </form>
@@ -75,13 +90,13 @@ function AddPatternMenu({
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === "Escape") setOpen(false);
     };
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
@@ -94,16 +109,21 @@ function AddPatternMenu({
         disabled={!patterns.length}
         title={
           patterns.length
-            ? 'Insert a saved pattern at the playhead'
+            ? "Insert a saved pattern at the playhead"
             : hidden
-              ? `No saved patterns fit a ${trackKind === 'drums' ? 'drum' : 'pitched'} track`
-              : 'Select notes and name them to save a pattern'
+              ? `No saved patterns fit a ${trackKind === "drums" ? "drum" : "pitched"} track`
+              : "Select notes and name them to save a pattern"
         }
       >
         + Add pattern
       </button>
       {open && (
-        <div className="instrument-pop" style={style} role="dialog" aria-label="Add a pattern">
+        <div
+          className="instrument-pop"
+          style={style}
+          role="dialog"
+          aria-label="Add a pattern"
+        >
           <div className="instrument-list">
             {patterns.map((p) => (
               <div key={p.id} className="pattern-row">
@@ -116,11 +136,16 @@ function AddPatternMenu({
                 >
                   {p.name}
                   <span className="muted">
-                    {' '}
-                    · {KIND_LABEL[p.kind]} · {p.notes.length} note{p.notes.length === 1 ? '' : 's'}
+                    {" "}
+                    · {KIND_LABEL[p.kind]} · {p.notes.length} note
+                    {p.notes.length === 1 ? "" : "s"}
                   </span>
                 </button>
-                <button className="tab-btn delete" onClick={() => act.deletePattern(p.id)} title="Delete pattern (undoable)">
+                <button
+                  className="tab-btn delete"
+                  onClick={() => act.deletePattern(p.id)}
+                  title="Delete pattern (undoable)"
+                >
                   ×
                 </button>
               </div>
@@ -128,8 +153,12 @@ function AddPatternMenu({
             {!patterns.length && <p className="muted">No patterns saved.</p>}
             {hidden > 0 && (
               <p className="instrument-note">
-                {hidden} {trackKind === 'drums' ? 'pitched' : 'drum'} pattern{hidden === 1 ? '' : 's'} hidden (
-                {trackKind === 'drums' ? "can't go on a drum track" : 'drum patterns only go on drum tracks'}).
+                {hidden} {trackKind === "drums" ? "pitched" : "drum"} pattern
+                {hidden === 1 ? "" : "s"} hidden (
+                {trackKind === "drums"
+                  ? "can't go on a drum track"
+                  : "drum patterns only go on drum tracks"}
+                ).
               </p>
             )}
           </div>

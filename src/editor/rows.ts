@@ -1,4 +1,4 @@
-import type { Meter } from '../model/meter';
+import type { Meter } from "../model/meter";
 
 /**
  * How the timeline splits into rows for a given bars-per-row setting. At 1 bar per row or more, each row holds
@@ -35,7 +35,9 @@ export function rowLayout(m: Meter, barsPerRow: number): RowLayout {
     end: (r) => start(r + 1),
     of: (tick) => {
       const b = m.barAt(tick);
-      let r = b * split + Math.floor(((tick - m.barStart(b)) * split) / m.barLength(b));
+      let r =
+        b * split +
+        Math.floor(((tick - m.barStart(b)) * split) / m.barLength(b));
       // Part boundaries are rounded to whole ticks; nudge onto the row that really holds the tick.
       while (r > b * split && tick < start(r)) r--;
       while (r < (b + 1) * split - 1 && tick >= start(r + 1)) r++;

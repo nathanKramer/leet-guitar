@@ -1,14 +1,19 @@
-import { describe, expect, it } from 'vitest';
-import { addTrack, initDocument, setTrackPan, sortedTracks } from '../model/commands';
-import { DocumentStore } from '../model/store';
-import { trackSpread } from './spread';
+import { describe, expect, it } from "vitest";
+import {
+  addTrack,
+  initDocument,
+  setTrackPan,
+  sortedTracks,
+} from "../model/commands";
+import { DocumentStore } from "../model/store";
+import { trackSpread } from "./spread";
 
-describe('trackSpread', () => {
-  it('leaves centred tracks alone and gives panned neighbours different delays and detunes', () => {
-    const s = new DocumentStore({ actor: 'a' });
+describe("trackSpread", () => {
+  it("leaves centred tracks alone and gives panned neighbours different delays and detunes", () => {
+    const s = new DocumentStore({ actor: "a" });
     s.transact(initDocument(s.getSong()), { undoable: false });
-    s.transact(addTrack(s.getSong(), 'guitar').ops);
-    s.transact(addTrack(s.getSong(), 'bass').ops);
+    s.transact(addTrack(s.getSong(), "guitar").ops);
+    s.transact(addTrack(s.getSong(), "bass").ops);
     const [left, right, centre] = sortedTracks(s.getSong());
     s.transact(setTrackPan(left.id, -1));
     s.transact(setTrackPan(right.id, 1));

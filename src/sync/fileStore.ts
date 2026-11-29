@@ -2,8 +2,8 @@
  * Minimal IndexedDB key/value store for large local files (localStorage tops out around 5 MB).
  * Local to this browser; nothing here is synced.
  */
-const DB_NAME = 'leet-guitar';
-const STORE = 'files';
+const DB_NAME = "leet-guitar";
+const STORE = "files";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -14,7 +14,10 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function run<T>(
+  mode: IDBTransactionMode,
+  fn: (s: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
   const db = await open();
   try {
     return await new Promise<T>((resolve, reject) => {
@@ -28,7 +31,8 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
 }
 
 export const fileStore = {
-  get: <T>(key: string) => run<T | undefined>('readonly', (s) => s.get(key)),
-  put: (key: string, value: unknown) => run('readwrite', (s) => s.put(value, key)),
-  delete: (key: string) => run('readwrite', (s) => s.delete(key)),
+  get: <T>(key: string) => run<T | undefined>("readonly", (s) => s.get(key)),
+  put: (key: string, value: unknown) =>
+    run("readwrite", (s) => s.put(value, key)),
+  delete: (key: string) => run("readwrite", (s) => s.delete(key)),
 };

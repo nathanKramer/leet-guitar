@@ -1,19 +1,30 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { EditorState } from '../editor/editorStore';
-import { rowLayout } from '../editor/rows';
-import { audition, placeNote, previewNote, shiftSelection, stepTicks } from '../editor/actions';
-import { describeDuration } from '../model/durations';
-import { meter, sigLabel } from '../model/meter';
-import { panChangeId } from '../model/pan';
-import { panLabel } from './TrackList';
-import { isCymbal, laneLabel } from '../model/drums';
-import { isStringed } from '../model/instruments';
-import { visibleLanes } from '../model/lanes';
-import { isBlackKey, pitchName } from '../model/music';
-import { clampShift, resizedDurations, resizeNotes, type NoteShift } from '../model/commands';
-import type { ID, Note, Song } from '../model/types';
-import { docStore, editor } from '../session';
-import type { PeerState } from '../sync/awareness';
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { EditorState } from "../editor/editorStore";
+import { rowLayout } from "../editor/rows";
+import {
+  audition,
+  placeNote,
+  previewNote,
+  shiftSelection,
+  stepTicks,
+} from "../editor/actions";
+import { describeDuration } from "../model/durations";
+import { meter, sigLabel } from "../model/meter";
+import { panChangeId } from "../model/pan";
+import { panLabel } from "./TrackList";
+import { isCymbal, laneLabel } from "../model/drums";
+import { isStringed } from "../model/instruments";
+import { visibleLanes } from "../model/lanes";
+import { isBlackKey, pitchName } from "../model/music";
+import {
+  clampShift,
+  resizedDurations,
+  resizeNotes,
+  type NoteShift,
+} from "../model/commands";
+import type { ID, Note, Song } from "../model/types";
+import { docStore, editor } from "../session";
+import type { PeerState } from "../sync/awareness";
 
 /** The bar-number strip at the top of each row; clicking it moves the cursor (where playback starts). */
 const RULER_H = 30;
@@ -22,7 +33,12 @@ const PAD = 8;
 const ROW_GAP = 16;
 const RIGHT_PAD = 12;
 /** Width of the lane labels at the left of each row. */
-const GUTTER: Record<string, number> = { guitar: 34, bass: 34, piano: 44, drums: 84 };
+const GUTTER: Record<string, number> = {
+  guitar: 34,
+  bass: 34,
+  piano: 44,
+  drums: 84,
+};
 const ROW_H = 26;
 const CHIP_H = 20;
 const PIANO_ROW_H = 14;
@@ -65,7 +81,9 @@ const FRET_DEAD_ZONE_PX = 6;
 /** Whole steps covered by a drag distance, after a dead zone; signed. */
 function dragSteps(px: number, deadZone: number, stepPx: number): number {
   const dist = Math.abs(px);
-  return dist <= deadZone ? 0 : Math.sign(px) * (1 + Math.floor((dist - deadZone) / stepPx));
+  return dist <= deadZone
+    ? 0
+    : Math.sign(px) * (1 + Math.floor((dist - deadZone) / stepPx));
 }
 
 export function Timeline({ song, ed, peers }: Props) {
@@ -88,21 +106,29 @@ export function Timeline({ song, ed, peers }: Props) {
   const bpr = ed.barsPerRow;
   // The song's end is the last note on any track, so every track's timeline runs the full length of the song.
   const lastEnd = useMemo(
-    () => Object.values(song.notes).reduce((mx, n) => Math.max(mx, n.start + n.duration), 0),
+    () =>
+      Object.values(song.notes).reduce(
+        (mx, n) => Math.max(mx, n.start + n.duration),
+        0,
+      ),
     [song.notes],
   );
   // Room after the song's last note (and the cursor) to keep writing, rounded up to whole rows.
-  const bars = Math.max(8, m.barAt(Math.max(lastEnd, ed.cursor + step) - 1) + 2);
+  const bars = Math.max(
+    8,
+    m.barAt(Math.max(lastEnd, ed.cursor + step) - 1) + 2,
+  );
   const layout = rowLayout(m, bpr);
   const rows = Math.max(1, layout.count(bars));
-  const gutter = GUTTER[track?.kind ?? 'guitar'];
+  const gutter = GUTTER[track?.kind ?? "guitar"];
   const width = Math.max(200, ed.rowWidth);
   /** Where a row starts and ends, in ticks. Rows hold the same share of bars, but bars can differ in length. */
   const rowStart = layout.start;
   const rowEnd = layout.end;
   /** Pixels per tick in a row: each row stretches across the timeline. */
-  const pptOf = (r: number) => (width - gutter - RIGHT_PAD) / (rowEnd(r) - rowStart(r));
-  const piano = track?.kind === 'piano';
+  const pptOf = (r: number) =>
+    (width - gutter - RIGHT_PAD) / (rowEnd(r) - rowStart(r));
+  const piano = track?.kind === "piano";
   const stringed = track ? isStringed(track.kind) : true;
   const rowH = piano ? PIANO_ROW_H : ROW_H;
   const chipH = piano ? PIANO_CHIP_H : CHIP_H;
@@ -116,24 +142,37 @@ export function Timeline({ song, ed, peers }: Props) {
     const ticks = Math.round(d.dx / d.ppt / step) * step;
     const up = -d.dy;
     const shift = stringed
-      ? { ticks, lanes: 0, frets: dragSteps(up, FRET_DEAD_ZONE_PX, FRET_STEP_PX) }
+      ? {
+          ticks,
+          lanes: 0,
+          frets: dragSteps(up, FRET_DEAD_ZONE_PX, FRET_STEP_PX),
+        }
       : { ticks, lanes: -dragSteps(up, rowH / 2, rowH), frets: 0 };
     return clampShift(song, d.ids, shift);
   };
-  const shift: NoteShift = drag ? dragShift(drag) : { ticks: 0, lanes: 0, frets: 0 };
+  const shift: NoteShift = drag
+    ? dragShift(drag)
+    : { ticks: 0, lanes: 0, frets: 0 };
   const dragging = new Set(drag?.ids ?? []);
 
   const [laneStart, laneCount] = useMemo(
     () =>
-      visibleLanes(track?.kind ?? 'guitar', track?.tuning.length ?? 6, [
+      visibleLanes(track?.kind ?? "guitar", track?.tuning.length ?? 6, [
         ...notes.map((n) => n.string + (dragging.has(n.id) ? shift.lanes : 0)),
         ed.cursorString,
       ]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [track?.kind, track?.tuning.length, notes, ed.cursorString, drag ? shift.lanes : 0],
+    [
+      track?.kind,
+      track?.tuning.length,
+      notes,
+      ed.cursorString,
+      drag ? shift.lanes : 0,
+    ],
   );
   const lanes = Array.from({ length: laneCount }, (_, i) => laneStart + i);
-  const inView = (lane: number) => lane >= laneStart && lane < laneStart + laneCount;
+  const inView = (lane: number) =>
+    lane >= laneStart && lane < laneStart + laneCount;
   /** Height of one row (ruler + lanes), and the distance from one row's top to the next. */
   /** Top of the first lane within a row. */
   const lanesTop = RULER_H + PAD + (stringed ? MARKS_H : 0);
@@ -143,19 +182,28 @@ export function Timeline({ song, ed, peers }: Props) {
   const rowTop = (r: number) => r * stride;
   const rowOf = layout.of;
   /** x of a tick within row `r`. */
-  const xIn = (r: number, tick: number) => gutter + (tick - rowStart(r)) * pptOf(r);
+  const xIn = (r: number, tick: number) =>
+    gutter + (tick - rowStart(r)) * pptOf(r);
   /** Where a tick sits: its row and x within that row. */
   const at = (tick: number) => {
     const r = rowOf(tick);
     return { r, x: xIn(r, tick) };
   };
-  const laneY = (r: number, lane: number) => rowTop(r) + lanesTop + (lane - laneStart) * rowH + rowH / 2;
+  const laneY = (r: number, lane: number) =>
+    rowTop(r) + lanesTop + (lane - laneStart) * rowH + rowH / 2;
   /**
    * On-screen boxes of a note chip: one per row it crosses (a note can run past the end of a row).
    * Shared by rendering and box selection.
    */
   const chipRects = (n: Note, start = n.start, lane = n.string) => {
-    const out: { r: number; x: number; w: number; y: number; first: boolean; last: boolean }[] = [];
+    const out: {
+      r: number;
+      x: number;
+      w: number;
+      y: number;
+      first: boolean;
+      last: boolean;
+    }[] = [];
     const end = start + n.duration;
     for (let t = start; t < end;) {
       const r = rowOf(t);
@@ -174,7 +222,12 @@ export function Timeline({ song, ed, peers }: Props) {
   const hit = (x: number, y: number) => {
     const r = Math.min(rows - 1, Math.max(0, Math.floor(y / stride)));
     const local = y - rowTop(r);
-    const tick = rowStart(r) + Math.min(rowEnd(r) - rowStart(r) - 1, Math.max(0, (x - gutter) / pptOf(r)));
+    const tick =
+      rowStart(r) +
+      Math.min(
+        rowEnd(r) - rowStart(r) - 1,
+        Math.max(0, (x - gutter) / pptOf(r)),
+      );
     const lane = laneStart + Math.floor((local - lanesTop) / rowH);
     const onLane = local >= lanesTop && local < rowBody - PAD && inView(lane);
     return { r, tick, lane: onLane ? lane : null };
@@ -185,11 +238,19 @@ export function Timeline({ song, ed, peers }: Props) {
     return n ? rs.end - (n.start + n.duration) : 0;
   };
   const resized = useMemo(
-    () => (resize ? resizedDurations(song, resize.ids, resizeDelta(resize), step) : new Map<ID, number>()),
+    () =>
+      resize
+        ? resizedDurations(song, resize.ids, resizeDelta(resize), step)
+        : new Map<ID, number>(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [resize, song.notes, step],
   );
-  const [marquee, setMarquee] = useState<{ x0: number; x1: number; y0: number; y1: number } | null>(null);
+  const [marquee, setMarquee] = useState<{
+    x0: number;
+    x1: number;
+    y0: number;
+    y1: number;
+  } | null>(null);
 
   const selected = new Set(ed.selection);
 
@@ -209,7 +270,11 @@ export function Timeline({ song, ed, peers }: Props) {
       const n = d && song.notes[d.anchor];
       const t = n && song.tracks[n.trackId];
       if (!d || !n || !t) return;
-      const s = shiftRef.current({ ...d, dx: e.clientX - d.x0, dy: e.clientY - d.y0 });
+      const s = shiftRef.current({
+        ...d,
+        dx: e.clientX - d.x0,
+        dy: e.clientY - d.y0,
+      });
       const offset = s.lanes || s.frets;
       if (offset !== auditionedRef.current) {
         auditionedRef.current = offset;
@@ -222,15 +287,16 @@ export function Timeline({ song, ed, peers }: Props) {
         shiftSelection(shiftRef.current(d));
         // Follow the grabbed note to where it landed.
         const moved = docStore.getSong().notes[d.anchor];
-        if (moved) editor.set({ cursor: moved.start, cursorString: moved.string });
+        if (moved)
+          editor.set({ cursor: moved.start, cursorString: moved.string });
       }
       setDrag(null);
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp, { once: true });
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp, { once: true });
     return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
     };
   }, [drag !== null, step]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -258,7 +324,7 @@ export function Timeline({ song, ed, peers }: Props) {
       // While playing, turn the page so the current row is at the top; otherwise just bring it into view.
       el.scrollTo({
         top: ed.playing || top < el.scrollTop ? top : bottom - el.clientHeight,
-        behavior: ed.playing ? 'smooth' : 'auto',
+        behavior: ed.playing ? "smooth" : "auto",
       });
     }
   }, [focusRow, stride]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -270,17 +336,19 @@ export function Timeline({ song, ed, peers }: Props) {
     if (!el) return;
     const y = el.scrollTop;
     const r = Math.min(rows - 1, Math.floor(y / stride));
-    const pinned = y > rowTop(r) && y < rowTop(r) + rowBody - RULER_H ? r : null;
+    const pinned =
+      y > rowTop(r) && y < rowTop(r) + rowBody - RULER_H ? r : null;
     setStuck(pinned);
     if (stickyRef.current) {
-      const push = pinned === null ? 0 : Math.min(0, rowTop(r) + rowBody - y - RULER_H);
+      const push =
+        pinned === null ? 0 : Math.min(0, rowTop(r) + rowBody - y - RULER_H);
       stickyRef.current.style.transform = `translateY(${push}px)`;
     }
   };
   useEffect(pinRuler, [stride, rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!track) return null;
-  const isDrums = track.kind === 'drums';
+  const isDrums = track.kind === "drums";
   const clickToAdd = !isStringed(track.kind);
 
   const onBackgroundDown = (e: React.MouseEvent) => {
@@ -307,44 +375,63 @@ export function Timeline({ song, ed, peers }: Props) {
       const p = toSvg(ev);
       if (!active && Math.hypot(p.x - x, p.y - y) < 4) return;
       active = true;
-      const box = { x0: Math.min(x, p.x), x1: Math.max(x, p.x), y0: Math.min(y, p.y), y1: Math.max(y, p.y) };
+      const box = {
+        x0: Math.min(x, p.x),
+        x1: Math.max(x, p.x),
+        y0: Math.min(y, p.y),
+        y1: Math.max(y, p.y),
+      };
       setMarquee(box);
       const hits = notes
         .filter((n) =>
-          chipRects(n).some((c) => c.x < box.x1 && c.x + c.w > box.x0 && c.y < box.y1 && c.y + chipH > box.y0),
+          chipRects(n).some(
+            (c) =>
+              c.x < box.x1 &&
+              c.x + c.w > box.x0 &&
+              c.y < box.y1 &&
+              c.y + chipH > box.y0,
+          ),
         )
         .map((n) => n.id);
       editor.set({ selection: [...new Set([...base, ...hits])] });
     };
     const onUp = () => {
       setMarquee(null);
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
       // Drums and piano work like a step sequencer / piano roll: a plain click on an empty cell adds a note.
-      if (!active && clickToAdd && !e.shiftKey && s !== null) placeNote(s, 0, { advance: false });
+      if (!active && clickToAdd && !e.shiftKey && s !== null)
+        placeNote(s, 0, { advance: false });
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
   };
 
   /** Clicking a row's ruler moves the cursor there; dragging along it scrubs. */
   const onRulerDown = (e: React.MouseEvent, r: number) => {
     if (e.button !== 0) return;
     e.stopPropagation();
-    const left = (e.currentTarget as Element).closest('svg')!.getBoundingClientRect().left;
+    const left = (e.currentTarget as Element)
+      .closest("svg")!
+      .getBoundingClientRect().left;
     const seek = (ev: { clientX: number }) => {
       const x = ev.clientX - left;
-      const tick = rowStart(r) + Math.min(rowEnd(r) - rowStart(r) - 1, Math.max(0, (x - gutter) / pptOf(r)));
+      const tick =
+        rowStart(r) +
+        Math.min(
+          rowEnd(r) - rowStart(r) - 1,
+          Math.max(0, (x - gutter) / pptOf(r)),
+        );
       const cursor = m.snap(tick, step);
       if (cursor !== editor.get().cursor) editor.set({ cursor });
     };
     seek(e);
     const onUp = () => {
-      window.removeEventListener('mousemove', seek);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener("mousemove", seek);
+      window.removeEventListener("mouseup", onUp);
     };
-    window.addEventListener('mousemove', seek);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener("mousemove", seek);
+    window.addEventListener("mouseup", onUp);
   };
 
   const onNoteDown = (e: React.MouseEvent, id: ID) => {
@@ -353,16 +440,30 @@ export function Timeline({ song, ed, peers }: Props) {
     const st = editor.get();
     let selection: ID[];
     if (e.shiftKey) {
-      selection = st.selection.includes(id) ? st.selection.filter((x) => x !== id) : [...st.selection, id];
+      selection = st.selection.includes(id)
+        ? st.selection.filter((x) => x !== id)
+        : [...st.selection, id];
     } else {
       selection = st.selection.includes(id) ? st.selection : [id];
     }
     const n = song.notes[id];
     // Selecting a note puts the cursor on it, so the fretboard / keyboard shows it.
-    editor.set(selection.includes(id) ? { selection, cursor: n.start, cursorString: n.string } : { selection });
+    editor.set(
+      selection.includes(id)
+        ? { selection, cursor: n.start, cursorString: n.string }
+        : { selection },
+    );
     if (selection.includes(id)) previewNote(id);
     if (selection.includes(id)) {
-      setDrag({ ids: selection, anchor: id, ppt: pptOf(rowOf(n.start)), x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
+      setDrag({
+        ids: selection,
+        anchor: id,
+        ppt: pptOf(rowOf(n.start)),
+        x0: e.clientX,
+        y0: e.clientY,
+        dx: 0,
+        dy: 0,
+      });
     }
   };
 
@@ -384,7 +485,9 @@ export function Timeline({ song, ed, peers }: Props) {
       const y = ev.clientY - rect.top;
       // Past the right edge of a row means the end of that row (the start of the next).
       const r = Math.min(rows - 1, Math.max(0, Math.floor(y / stride)));
-      const tick = rowStart(r) + Math.min(rowEnd(r) - rowStart(r), Math.max(0, (x - gutter) / pptOf(r)));
+      const tick =
+        rowStart(r) +
+        Math.min(rowEnd(r) - rowStart(r), Math.max(0, (x - gutter) / pptOf(r)));
       return tick >= rowEnd(r) ? rowEnd(r) : m.round(tick, step);
     };
     let current: Resize = { ids, anchor: id, end: n.start + n.duration };
@@ -394,18 +497,23 @@ export function Timeline({ song, ed, peers }: Props) {
       if (end !== current.end) setResize((current = { ...current, end }));
     };
     const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
       const s = docStore.getSong();
       const anchor = s.notes[id];
       if (anchor) {
-        const ops = resizeNotes(s, ids, current.end - (anchor.start + anchor.duration), step);
+        const ops = resizeNotes(
+          s,
+          ids,
+          current.end - (anchor.start + anchor.duration),
+          step,
+        );
         if (ops.length) docStore.transact(ops);
       }
       setResize(null);
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
   };
 
   const rowIndexes = Array.from({ length: rows }, (_, r) => r);
@@ -436,14 +544,20 @@ export function Timeline({ song, ed, peers }: Props) {
             x2={x}
             y1={isBar ? top : top + RULER_H - 7}
             y2={top + RULER_H}
-            className={isBar ? 'tl-ruler-bar' : 'tl-ruler-beat'}
+            className={isBar ? "tl-ruler-bar" : "tl-ruler-beat"}
           />,
         );
       }
     }
     return (
       <g className="tl-ruler-strip" onMouseDown={(e) => onRulerDown(e, r)}>
-        <rect x={gutter} y={top} width={right - gutter} height={RULER_H} className="tl-ruler" />
+        <rect
+          x={gutter}
+          y={top}
+          width={right - gutter}
+          height={RULER_H}
+          className="tl-ruler"
+        />
         {ticks}
         {Array.from({ length: lastBar - firstBar + 1 }, (_, i) => {
           const b = firstBar + i;
@@ -454,22 +568,36 @@ export function Timeline({ song, ed, peers }: Props) {
           return (
             <text key={i} x={x + 6} y={top + RULER_H / 2} className="tl-barnum">
               {b + 1}
-              {partial && <tspan className="tl-timesig">{` beat ${Math.floor((from - barStart) / m.beatTicks(b)) + 1}`}</tspan>}
-              {!partial && m.changesAt(b) && <tspan className="tl-timesig">{` ${sigLabel(m.sigAt(b))}`}</tspan>}
+              {partial && (
+                <tspan className="tl-timesig">{` beat ${Math.floor((from - barStart) / m.beatTicks(b)) + 1}`}</tspan>
+              )}
+              {!partial && m.changesAt(b) && (
+                <tspan className="tl-timesig">{` ${sigLabel(m.sigAt(b))}`}</tspan>
+              )}
               {!partial && song.pans[panChangeId(ed.trackId, b)] && (
                 <tspan className="tl-pan">{` Pan ${panLabel(song.pans[panChangeId(ed.trackId, b)].pan)}`}</tspan>
               )}
             </text>
           );
         })}
-        <line x1={gutter} x2={right} y1={top + RULER_H - 0.5} y2={top + RULER_H - 0.5} className="tl-ruler-edge" />
+        <line
+          x1={gutter}
+          x2={right}
+          y1={top + RULER_H - 0.5}
+          y2={top + RULER_H - 0.5}
+          className="tl-ruler-edge"
+        />
       </g>
     );
   };
 
   /** A marker's head in the ruler (cursor or playhead), so the play position reads at a glance. */
   const rulerHead = (x: number, top: number, cls: string) => (
-    <path d={`M${x - 5},${top} h10 v5 l-5,5 l-5,-5 z`} className={cls} pointerEvents="none" />
+    <path
+      d={`M${x - 5},${top} h10 v5 l-5,5 l-5,-5 z`}
+      className={cls}
+      pointerEvents="none"
+    />
   );
 
   /** One row's background: ruler, lane labels, lane lines and grid. */
@@ -484,7 +612,7 @@ export function Timeline({ song, ed, peers }: Props) {
         x2={x}
         y1={isBar ? top : top + RULER_H - 6}
         y2={top + rowBody}
-        className={isBar ? 'tl-bar' : 'tl-beat'}
+        className={isBar ? "tl-bar" : "tl-beat"}
       />
     );
     // Each bar has its own grid, measured from its start (bars can differ in length). Below one bar per row, a row
@@ -501,23 +629,51 @@ export function Timeline({ song, ed, peers }: Props) {
       for (let t = step; t < len; t += step) {
         if (t % beat === 0 || !inRow(start + t)) continue;
         const x = xIn(r, start + t);
-        lines.push(<line key={`g${b}:${t}`} x1={x} x2={x} y1={top + RULER_H} y2={top + rowBody} className="tl-grid" />);
+        lines.push(
+          <line
+            key={`g${b}:${t}`}
+            x1={x}
+            x2={x}
+            y1={top + RULER_H}
+            y2={top + rowBody}
+            className="tl-grid"
+          />,
+        );
       }
       for (let t = 0; t < len; t += beat) {
-        if (inRow(start + t)) lines.push(barLines(xIn(r, start + t), `b${b}:${t}`, t === 0));
+        if (inRow(start + t))
+          lines.push(barLines(xIn(r, start + t), `b${b}:${t}`, t === 0));
       }
     }
-    lines.push(barLines(right, 'end', true));
+    lines.push(barLines(right, "end", true));
     const labelX = isDrums ? 10 : piano ? gutter - 6 : gutter / 2;
     return (
       <g key={r} className="tl-row">
-        <rect x={0} y={top} width={width} height={rowBody} className="tl-row-bg" />
-        <rect x={0} y={top} width={gutter} height={rowBody} className="tl-gutter-bg" />
+        <rect
+          x={0}
+          y={top}
+          width={width}
+          height={rowBody}
+          className="tl-row-bg"
+        />
+        <rect
+          x={0}
+          y={top}
+          width={gutter}
+          height={rowBody}
+          className="tl-gutter-bg"
+        />
         {piano
           ? lanes.map((s) => (
               <g key={s}>
                 {isBlackKey(track.tuning[s]) && (
-                  <rect x={0} y={laneY(r, s) - rowH / 2} width={right} height={rowH} className="tl-blackkey" />
+                  <rect
+                    x={0}
+                    y={laneY(r, s) - rowH / 2}
+                    width={right}
+                    height={rowH}
+                    className="tl-blackkey"
+                  />
                 )}
                 {track.tuning[s] % 12 === 0 && (
                   <line
@@ -531,7 +687,14 @@ export function Timeline({ song, ed, peers }: Props) {
               </g>
             ))
           : lanes.map((s) => (
-              <line key={s} x1={gutter} x2={right} y1={laneY(r, s)} y2={laneY(r, s)} className="tl-string" />
+              <line
+                key={s}
+                x1={gutter}
+                x2={right}
+                y1={laneY(r, s)}
+                y2={laneY(r, s)}
+                className="tl-string"
+              />
             ))}
         {lines}
         {renderRuler(r, top)}
@@ -541,16 +704,22 @@ export function Timeline({ song, ed, peers }: Props) {
             x={labelX}
             y={laneY(r, s)}
             className={[
-              'tl-lane',
+              "tl-lane",
               track.kind,
-              s === ed.cursorString ? 'active' : '',
-              piano && track.tuning[s] % 12 === 0 ? 'octave' : '',
-            ].join(' ')}
+              s === ed.cursorString ? "active" : "",
+              piano && track.tuning[s] % 12 === 0 ? "octave" : "",
+            ].join(" ")}
           >
             {laneLabel(track, s)}
           </text>
         ))}
-        <line x1={gutter} x2={gutter} y1={top} y2={top + rowBody} className="tl-gutter-edge" />
+        <line
+          x1={gutter}
+          x2={gutter}
+          y1={top}
+          y2={top + rowBody}
+          className="tl-gutter-edge"
+        />
       </g>
     );
   };
@@ -564,7 +733,9 @@ export function Timeline({ song, ed, peers }: Props) {
     const muted = notes
       .filter((n) => n.palmMute)
       .map((n) => {
-        const start = dragging.has(n.id) ? Math.max(0, n.start + shift.ticks) : n.start;
+        const start = dragging.has(n.id)
+          ? Math.max(0, n.start + shift.ticks)
+          : n.start;
         return { start, end: start + n.duration };
       })
       .sort((a, b) => a.start - b.start);
@@ -575,7 +746,14 @@ export function Timeline({ song, ed, peers }: Props) {
       else runs.push({ ...m });
     }
     return runs.flatMap((run) => {
-      const out: { key: string; r: number; x0: number; x1: number; first: boolean; last: boolean }[] = [];
+      const out: {
+        key: string;
+        r: number;
+        x0: number;
+        x1: number;
+        first: boolean;
+        last: boolean;
+      }[] = [];
       for (let t = run.start; t < run.end;) {
         const r = rowOf(t);
         const segEnd = Math.min(run.end, rowEnd(r));
@@ -608,12 +786,20 @@ export function Timeline({ song, ed, peers }: Props) {
           {stuck !== null && stuck < rows && (
             <svg width={width} height={RULER_H}>
               {renderRuler(stuck, 0)}
-              {cursorAt.r === stuck && rulerHead(cursorAt.x, 0, 'tl-cursor-head')}
-              {playAt && playAt.r === stuck && rulerHead(playAt.x, 0, 'tl-playhead-head')}
+              {cursorAt.r === stuck &&
+                rulerHead(cursorAt.x, 0, "tl-cursor-head")}
+              {playAt &&
+                playAt.r === stuck &&
+                rulerHead(playAt.x, 0, "tl-playhead-head")}
             </svg>
           )}
         </div>
-        <svg ref={svgRef} width={width} height={height} onMouseDown={onBackgroundDown}>
+        <svg
+          ref={svgRef}
+          width={width}
+          height={height}
+          onMouseDown={onBackgroundDown}
+        >
           {rowIndexes.map(renderRow)}
 
           {visibleRow(cursorAt.r) && (
@@ -634,62 +820,74 @@ export function Timeline({ song, ed, peers }: Props) {
             const sizing = resized.has(n.id);
             const shown = sizing ? { ...n, duration: resized.get(n.id)! } : n;
             const value = describeDuration(shown.duration);
-            const color = piano ? 'piano' : `s${lane % 8}`;
+            const color = piano ? "piano" : `s${lane % 8}`;
             const cls = [
-              'tl-note',
+              "tl-note",
               color,
-              selected.has(n.id) ? 'selected' : '',
-              moving ? 'dragging' : '',
-              sizing ? 'resizing' : '',
-            ].join(' ');
+              selected.has(n.id) ? "selected" : "",
+              moving ? "dragging" : "",
+              sizing ? "resizing" : "",
+            ].join(" ");
             const label = piano
               ? pitchName(track.tuning[lane])
               : isDrums
                 ? isCymbal(track.tuning[lane])
-                  ? '×'
-                  : '●'
+                  ? "×"
+                  : "●"
                 : fret;
             return (
-              <g key={n.id} className={cls} onMouseDown={(e) => onNoteDown(e, n.id)}>
-                {chipRects(shown, start, lane).map(({ r, x, w, y, first, last }) => (
-                  <g key={r} className={first ? '' : 'continued'}>
-                    <rect x={x} y={y} width={w} height={chipH} rx={piano ? 2 : 4} />
-                    {first && (!piano || w >= 30) && (
-                      <text
-                        x={x + (piano ? 3 : 5)}
-                        y={y + (piano ? 9.5 : 14)}
-                        className={piano ? 'tl-fret small' : 'tl-fret'}
-                      >
-                        {label}
-                      </text>
-                    )}
-                    {first && value?.triplet && w > 22 && !piano && (
-                      <text x={x + w - 4} y={y + 8} className="tl-tuplet">
-                        3
-                      </text>
-                    )}
-                    {first && value?.dotted && w > 14 && (
-                      <circle
-                        cx={x + w - (piano ? 4 : 6)}
-                        cy={y + chipH / 2}
-                        r={piano ? 1.5 : 2.5}
-                        className="tl-dot"
-                      />
-                    )}
-                    {last && !moving && (
+              <g
+                key={n.id}
+                className={cls}
+                onMouseDown={(e) => onNoteDown(e, n.id)}
+              >
+                {chipRects(shown, start, lane).map(
+                  ({ r, x, w, y, first, last }) => (
+                    <g key={r} className={first ? "" : "continued"}>
                       <rect
-                        x={x + w - Math.min(EDGE_PX, w / 3)}
+                        x={x}
                         y={y}
-                        width={Math.min(EDGE_PX, w / 3) + 2}
+                        width={w}
                         height={chipH}
-                        className="tl-resize"
-                        onMouseDown={(e) => onEdgeDown(e, n.id)}
-                      >
-                        <title>Drag to change the length</title>
-                      </rect>
-                    )}
-                  </g>
-                ))}
+                        rx={piano ? 2 : 4}
+                      />
+                      {first && (!piano || w >= 30) && (
+                        <text
+                          x={x + (piano ? 3 : 5)}
+                          y={y + (piano ? 9.5 : 14)}
+                          className={piano ? "tl-fret small" : "tl-fret"}
+                        >
+                          {label}
+                        </text>
+                      )}
+                      {first && value?.triplet && w > 22 && !piano && (
+                        <text x={x + w - 4} y={y + 8} className="tl-tuplet">
+                          3
+                        </text>
+                      )}
+                      {first && value?.dotted && w > 14 && (
+                        <circle
+                          cx={x + w - (piano ? 4 : 6)}
+                          cy={y + chipH / 2}
+                          r={piano ? 1.5 : 2.5}
+                          className="tl-dot"
+                        />
+                      )}
+                      {last && !moving && (
+                        <rect
+                          x={x + w - Math.min(EDGE_PX, w / 3)}
+                          y={y}
+                          width={Math.min(EDGE_PX, w / 3) + 2}
+                          height={chipH}
+                          className="tl-resize"
+                          onMouseDown={(e) => onEdgeDown(e, n.id)}
+                        >
+                          <title>Drag to change the length</title>
+                        </rect>
+                      )}
+                    </g>
+                  ),
+                )}
               </g>
             );
           })}
@@ -704,8 +902,18 @@ export function Timeline({ song, ed, peers }: Props) {
                     P.M.
                   </text>
                 )}
-                {x1 - 3 > lineStart && <line x1={lineStart} x2={x1 - 3} y1={y} y2={y} />}
-                {last && <line x1={x1 - 3} x2={x1 - 3} y1={y - 4} y2={y + 4} className="tl-pm-end" />}
+                {x1 - 3 > lineStart && (
+                  <line x1={lineStart} x2={x1 - 3} y1={y} y2={y} />
+                )}
+                {last && (
+                  <line
+                    x1={x1 - 3}
+                    x2={x1 - 3}
+                    y1={y - 4}
+                    y2={y + 4}
+                    className="tl-pm-end"
+                  />
+                )}
               </g>
             );
           })}
@@ -717,7 +925,14 @@ export function Timeline({ song, ed, peers }: Props) {
               if (!visibleRow(pm.r)) return null;
               return (
                 <g key={p.actor} pointerEvents="none">
-                  <line x1={pm.x} x2={pm.x} y1={pm.y1 + RULER_H} y2={pm.y2} stroke={p.color} strokeWidth={2} />
+                  <line
+                    x1={pm.x}
+                    x2={pm.x}
+                    y1={pm.y1 + RULER_H}
+                    y2={pm.y2}
+                    stroke={p.color}
+                    strokeWidth={2}
+                  />
                   <rect
                     x={pm.x}
                     y={laneY(pm.r, p.string) - rowH / 2}
@@ -726,7 +941,12 @@ export function Timeline({ song, ed, peers }: Props) {
                     fill={p.color}
                     opacity={0.15}
                   />
-                  <text x={pm.x + 4} y={pm.y1 + RULER_H + 10} fill={p.color} className="tl-peer">
+                  <text
+                    x={pm.x + 4}
+                    y={pm.y1 + RULER_H + 10}
+                    fill={p.color}
+                    className="tl-peer"
+                  >
                     {p.name}
                   </text>
                 </g>
@@ -735,14 +955,26 @@ export function Timeline({ song, ed, peers }: Props) {
 
           {visibleRow(cursorAt.r) && (
             <>
-              <line x1={cursorAt.x} x2={cursorAt.x} y1={cursorAt.y1} y2={cursorAt.y2} className="tl-cursor" />
-              {rulerHead(cursorAt.x, cursorAt.y1, 'tl-cursor-head')}
+              <line
+                x1={cursorAt.x}
+                x2={cursorAt.x}
+                y1={cursorAt.y1}
+                y2={cursorAt.y2}
+                className="tl-cursor"
+              />
+              {rulerHead(cursorAt.x, cursorAt.y1, "tl-cursor-head")}
             </>
           )}
           {playAt && visibleRow(playAt.r) && (
             <>
-              <line x1={playAt.x} x2={playAt.x} y1={playAt.y1} y2={playAt.y2} className="tl-playhead" />
-              {rulerHead(playAt.x, playAt.y1, 'tl-playhead-head')}
+              <line
+                x1={playAt.x}
+                x2={playAt.x}
+                y1={playAt.y1}
+                y2={playAt.y2}
+                className="tl-playhead"
+              />
+              {rulerHead(playAt.x, playAt.y1, "tl-playhead-head")}
             </>
           )}
           {marquee && (

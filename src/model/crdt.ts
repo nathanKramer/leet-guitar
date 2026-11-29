@@ -11,7 +11,7 @@
  * All data here is plain JSON, so ops and snapshots can go over any transport
  * (BroadcastChannel, WebSocket, WebRTC) or into storage unchanged.
  */
-import type { ID } from './types';
+import type { ID } from "./types";
 
 export interface Stamp {
   /** Lamport clock */
@@ -20,7 +20,7 @@ export interface Stamp {
   a: string;
 }
 
-export const ZERO_STAMP: Stamp = { c: 0, a: '' };
+export const ZERO_STAMP: Stamp = { c: 0, a: "" };
 
 export function compareStamps(x: Stamp, y: Stamp): number {
   if (x.c !== y.c) return x.c - y.c;
@@ -28,14 +28,21 @@ export function compareStamps(x: Stamp, y: Stamp): number {
   return x.a < y.a ? -1 : 1;
 }
 
-export const COLLECTIONS = ['meta', 'tracks', 'notes', 'patterns', 'timeSigs', 'pans'] as const;
+export const COLLECTIONS = [
+  "meta",
+  "tracks",
+  "notes",
+  "patterns",
+  "timeSigs",
+  "pans",
+] as const;
 export type Collection = (typeof COLLECTIONS)[number];
 export type Fields = Record<string, unknown>;
 
 export type Op =
-  | { t: 'put'; coll: Collection; id: ID; value: Fields }
-  | { t: 'patch'; coll: Collection; id: ID; patch: Fields }
-  | { t: 'del'; coll: Collection; id: ID };
+  | { t: "put"; coll: Collection; id: ID; value: Fields }
+  | { t: "patch"; coll: Collection; id: ID; patch: Fields }
+  | { t: "del"; coll: Collection; id: ID };
 
 export interface StampedOp {
   op: Op;
@@ -52,7 +59,14 @@ export interface Entry {
 export type DocState = Record<Collection, Record<ID, Entry>>;
 
 export function emptyState(): DocState {
-  return { meta: {}, tracks: {}, notes: {}, patterns: {}, timeSigs: {}, pans: {} };
+  return {
+    meta: {},
+    tracks: {},
+    notes: {},
+    patterns: {},
+    timeSigs: {},
+    pans: {},
+  };
 }
 
 /** Fill in collections missing from a state saved before they existed. Mutates and returns `state`. */
@@ -85,17 +99,17 @@ function writeFields(e: Entry, fields: Fields, stamp: Stamp) {
 export function applyOp(state: DocState, { op, stamp }: StampedOp): void {
   const e = getEntry(state, op.coll, op.id);
   switch (op.t) {
-    case 'put':
+    case "put":
       if (compareStamps(stamp, e.aliveStamp) > 0) {
         e.alive = true;
         e.aliveStamp = stamp;
       }
       writeFields(e, op.value, stamp);
       break;
-    case 'patch':
+    case "patch":
       writeFields(e, op.patch, stamp);
       break;
-    case 'del':
+    case "del":
       if (compareStamps(stamp, e.aliveStamp) > 0) {
         e.alive = false;
         e.aliveStamp = stamp;
@@ -105,7 +119,10 @@ export function applyOp(state: DocState, { op, stamp }: StampedOp): void {
 }
 
 /** Merge `source` into `target` (mutates target). Returns touched [coll, id] pairs. */
-export function mergeState(target: DocState, source: DocState): Array<[Collection, ID]> {
+export function mergeState(
+  target: DocState,
+  source: DocState,
+): Array<[Collection, ID]> {
   const touched: Array<[Collection, ID]> = [];
   for (const coll of COLLECTIONS) {
     for (const [id, src] of Object.entries(source[coll] ?? {})) {

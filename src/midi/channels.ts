@@ -1,6 +1,6 @@
-import { sortedTracks } from '../model/commands';
-import { isStringed } from '../model/instruments';
-import type { ID, Song, Track } from '../model/types';
+import { sortedTracks } from "../model/commands";
+import { isStringed } from "../model/instruments";
+import type { ID, Song, Track } from "../model/types";
 
 /** General MIDI channel 10 (index 9) is reserved for drums. */
 export const DRUM_CHANNEL = 9;
@@ -17,7 +17,9 @@ export function melodicChannel(index: number): number {
  */
 export function trackChannels(song: Song): Map<ID, number> {
   const map = new Map<ID, number>();
-  sortedTracks(song).forEach((t, i) => map.set(t.id, t.kind === 'drums' ? DRUM_CHANNEL : melodicChannel(i)));
+  sortedTracks(song).forEach((t, i) =>
+    map.set(t.id, t.kind === "drums" ? DRUM_CHANNEL : melodicChannel(i)),
+  );
   return map;
 }
 
@@ -35,11 +37,16 @@ export const PALM_MUTE_VELOCITY = 0.85;
 
 /** Whether a track's palm-muted notes switch to the muted guitar sound (clean and acoustic guitars). */
 export function usesMutedProgram(track: Track): boolean {
-  return track.kind === 'guitar' && track.program >= 24 && track.program <= 28;
+  return track.kind === "guitar" && track.program >= 24 && track.program <= 28;
 }
 
 /** Damped length (seconds) and velocity of a note, palm muted or not. */
-export function palmMuted(palmMute: boolean | undefined, track: Track, seconds: number, velocity: number) {
+export function palmMuted(
+  palmMute: boolean | undefined,
+  track: Track,
+  seconds: number,
+  velocity: number,
+) {
   if (!palmMute || !isStringed(track.kind)) return { seconds, velocity };
   return {
     seconds: Math.min(seconds, PALM_MUTE_MAX_S),
@@ -53,10 +60,16 @@ export function palmMuted(palmMute: boolean | undefined, track: Track, seconds: 
  */
 export function palmMuteChannels(song: Song): Map<ID, number> {
   const tracks = sortedTracks(song);
-  const muted = new Set(Object.values(song.notes).filter((n) => n.palmMute).map((n) => n.trackId));
+  const muted = new Set(
+    Object.values(song.notes)
+      .filter((n) => n.palmMute)
+      .map((n) => n.trackId),
+  );
   const map = new Map<ID, number>();
   let next = tracks.length;
-  for (const t of tracks) if (usesMutedProgram(t) && muted.has(t.id)) map.set(t.id, melodicChannel(next++));
+  for (const t of tracks)
+    if (usesMutedProgram(t) && muted.has(t.id))
+      map.set(t.id, melodicChannel(next++));
   return map;
 }
 

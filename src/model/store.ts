@@ -8,9 +8,19 @@ import {
   type DocState,
   type Op,
   type StampedOp,
-} from './crdt';
-import { DEFAULT_META, materialize, META_ID, readMeta, readNote, readPanChange, readPattern, readTimeSig, readTrack } from './materialize';
-import type { ID, Song } from './types';
+} from "./crdt";
+import {
+  DEFAULT_META,
+  materialize,
+  META_ID,
+  readMeta,
+  readNote,
+  readPanChange,
+  readPattern,
+  readTimeSig,
+  readTrack,
+} from "./materialize";
+import type { ID, Song } from "./types";
 
 type Listener = () => void;
 type OpsListener = (ops: StampedOp[]) => void;
@@ -79,7 +89,10 @@ export class DocumentStore {
    * inverses are dropped. For repeated edits to the same fields, such as holding
    * a spinner arrow.
    */
-  transact(ops: Op[], opts: { undoable?: boolean; coalesce?: string; now?: number } = {}): void {
+  transact(
+    ops: Op[],
+    opts: { undoable?: boolean; coalesce?: string; now?: number } = {},
+  ): void {
     if (ops.length === 0) return;
     const inverse = this.commit(ops);
     if (opts.undoable === false || !inverse.length) return;
@@ -95,7 +108,8 @@ export class DocumentStore {
       if (this.undoStack.length > UNDO_LIMIT) this.undoStack.shift();
     }
     this.redoStack = [];
-    this.lastCoalesce = opts.coalesce !== undefined ? { key: opts.coalesce, at: now } : null;
+    this.lastCoalesce =
+      opts.coalesce !== undefined ? { key: opts.coalesce, at: now } : null;
   }
 
   undo(): void {
@@ -145,21 +159,24 @@ export class DocumentStore {
     const e = this.state[op.coll]?.[op.id];
     const { coll, id } = op;
     switch (op.t) {
-      case 'put':
-        return e?.alive ? { t: 'put', coll, id, value: { ...e.fields } } : { t: 'del', coll, id };
-      case 'patch': {
+      case "put":
+        return e?.alive
+          ? { t: "put", coll, id, value: { ...e.fields } }
+          : { t: "del", coll, id };
+      case "patch": {
         // A song setting that was never written reads as its default, so undo writes the default back.
-        const defaults: Record<string, unknown> = coll === 'meta' ? { ...DEFAULT_META } : {};
+        const defaults: Record<string, unknown> =
+          coll === "meta" ? { ...DEFAULT_META } : {};
         const prev: Record<string, unknown> = {};
         for (const k of Object.keys(op.patch)) {
           if (e && k in e.fields) prev[k] = e.fields[k];
           else if (k in defaults) prev[k] = defaults[k];
         }
         if (!Object.keys(prev).length) return null;
-        return { t: 'patch', coll, id, patch: prev };
+        return { t: "patch", coll, id, patch: prev };
       }
-      case 'del':
-        return e?.alive ? { t: 'put', coll, id, value: { ...e.fields } } : null;
+      case "del":
+        return e?.alive ? { t: "put", coll, id, value: { ...e.fields } } : null;
     }
   }
 
@@ -173,30 +190,32 @@ export class DocumentStore {
     let notesCopied = false;
     let patternsCopied = false;
     for (const [coll, id] of touched) {
-      if (coll === 'meta') {
+      if (coll === "meta") {
         if (id === META_ID) meta = readMeta(this.state.meta[id]);
-      } else if (coll === 'tracks') {
-        if (!tracksCopied) (tracks = { ...tracks }), (tracksCopied = true);
+      } else if (coll === "tracks") {
+        if (!tracksCopied) ((tracks = { ...tracks }), (tracksCopied = true));
         const t = readTrack(id, this.state.tracks[id]);
         if (t) tracks[id] = t;
         else delete tracks[id];
-      } else if (coll === 'timeSigs') {
-        if (!timeSigsCopied) (timeSigs = { ...timeSigs }), (timeSigsCopied = true);
+      } else if (coll === "timeSigs") {
+        if (!timeSigsCopied)
+          ((timeSigs = { ...timeSigs }), (timeSigsCopied = true));
         const t = readTimeSig(this.state.timeSigs[id]);
         if (t) timeSigs[id] = t;
         else delete timeSigs[id];
-      } else if (coll === 'pans') {
-        if (!pansCopied) (pans = { ...pans }), (pansCopied = true);
+      } else if (coll === "pans") {
+        if (!pansCopied) ((pans = { ...pans }), (pansCopied = true));
         const p = readPanChange(this.state.pans[id]);
         if (p) pans[id] = p;
         else delete pans[id];
-      } else if (coll === 'patterns') {
-        if (!patternsCopied) (patterns = { ...patterns }), (patternsCopied = true);
+      } else if (coll === "patterns") {
+        if (!patternsCopied)
+          ((patterns = { ...patterns }), (patternsCopied = true));
         const p = readPattern(id, this.state.patterns[id]);
         if (p) patterns[id] = p;
         else delete patterns[id];
       } else {
-        if (!notesCopied) (notes = { ...notes }), (notesCopied = true);
+        if (!notesCopied) ((notes = { ...notes }), (notesCopied = true));
         const n = readNote(id, this.state.notes[id]);
         if (n) notes[id] = n;
         else delete notes[id];

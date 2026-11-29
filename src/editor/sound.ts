@@ -3,14 +3,14 @@
  * loaded from disk. This is a local listening preference: never synced, never part of the song.
  * The SoundFont file itself is kept in IndexedDB so it survives reloads.
  */
-import type { SoundEngine } from '../audio/engine';
-import type { Instrument } from '../model/gm';
-import { builtInEngine, player } from '../session';
-import { fileStore } from '../sync/fileStore';
-import { stop } from './actions';
-import { createStore } from './editorStore';
+import type { SoundEngine } from "../audio/engine";
+import type { Instrument } from "../model/gm";
+import { builtInEngine, player } from "../session";
+import { fileStore } from "../sync/fileStore";
+import { stop } from "./actions";
+import { createStore } from "./editorStore";
 
-export type SoundSource = 'builtin' | 'soundfont';
+export type SoundSource = "builtin" | "soundfont";
 
 export interface SoundState {
   source: SoundSource;
@@ -22,8 +22,8 @@ export interface SoundState {
   instruments: Instrument[] | null;
 }
 
-const FILE_KEY = 'soundfont';
-const SOURCE_KEY = 'leet-guitar:sound-source';
+const FILE_KEY = "soundfont";
+const SOURCE_KEY = "leet-guitar:sound-source";
 
 interface StoredFont {
   name: string;
@@ -31,7 +31,7 @@ interface StoredFont {
 }
 
 export const sound = createStore<SoundState>({
-  source: 'builtin',
+  source: "builtin",
   fontName: null,
   loading: false,
   error: null,
@@ -49,9 +49,9 @@ function rememberSource(source: SoundSource) {
 }
 
 export function setSource(source: SoundSource) {
-  if (source === 'soundfont' && !fontEngine) return;
+  if (source === "soundfont" && !fontEngine) return;
   stop();
-  player.setEngine(source === 'soundfont' ? fontEngine! : builtInEngine);
+  player.setEngine(source === "soundfont" ? fontEngine! : builtInEngine);
   sound.set({ source });
   rememberSource(source);
 }
@@ -59,18 +59,25 @@ export function setSource(source: SoundSource) {
 async function activate(font: StoredFont, select: boolean): Promise<boolean> {
   sound.set({ loading: true, error: null });
   try {
-    const { SoundFontEngine } = await import('../audio/soundfont');
+    const { SoundFontEngine } = await import("../audio/soundfont");
     const engine = await SoundFontEngine.create(font.data);
     const previous = fontEngine;
     fontEngine = engine;
-    sound.set({ fontName: font.name, loading: false, instruments: engine.instruments() });
-    if (select) setSource('soundfont');
-    else if (sound.get().source === 'soundfont') player.setEngine(engine);
+    sound.set({
+      fontName: font.name,
+      loading: false,
+      instruments: engine.instruments(),
+    });
+    if (select) setSource("soundfont");
+    else if (sound.get().source === "soundfont") player.setEngine(engine);
     previous?.dispose();
     return true;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    sound.set({ loading: false, error: `Couldn't load ${font.name}: ${message}` });
+    sound.set({
+      loading: false,
+      error: `Couldn't load ${font.name}: ${message}`,
+    });
     return false;
   }
 }
@@ -82,13 +89,16 @@ export async function loadSoundFontFile(file: File) {
     try {
       await fileStore.put(FILE_KEY, font);
     } catch {
-      sound.set({ error: 'Loaded, but the browser would not store it; you will need to load it again next time.' });
+      sound.set({
+        error:
+          "Loaded, but the browser would not store it; you will need to load it again next time.",
+      });
     }
   }
 }
 
 export async function removeSoundFont() {
-  setSource('builtin');
+  setSource("builtin");
   fontEngine?.dispose();
   fontEngine = null;
   sound.set({ fontName: null, error: null, instruments: null });
@@ -114,5 +124,5 @@ export async function restoreSound() {
   } catch {
     /* storage unavailable */
   }
-  await activate(font, wanted !== 'builtin');
+  await activate(font, wanted !== "builtin");
 }

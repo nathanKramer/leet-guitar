@@ -1,6 +1,6 @@
-import { sortedTracks } from '../model/commands';
-import { everPanned } from '../model/pan';
-import type { ID, Song } from '../model/types';
+import { sortedTracks } from "../model/commands";
+import { everPanned } from "../model/pan";
+import type { ID, Song } from "../model/types";
 
 /**
  * How a panned track differs from the others in playback, like two takes of the same part.
@@ -26,6 +26,11 @@ export function trackSpread(song: Song): Map<ID, Spread> {
   // Neighbouring panned tracks (the usual double-tracked pair) always get different delays and detunes.
   sortedTracks(song)
     .filter((t) => everPanned(song, t))
-    .forEach((t, k) => map.set(t.id, { delay: (k % 4) * DELAY_STEP_S, cents: CENTS[k % CENTS.length] }));
+    .forEach((t, k) =>
+      map.set(t.id, {
+        delay: (k % 4) * DELAY_STEP_S,
+        cents: CENTS[k % CENTS.length],
+      }),
+    );
   return map;
 }

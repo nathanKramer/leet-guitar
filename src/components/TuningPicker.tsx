@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { setTuning } from '../editor/actions';
-import { useAnchoredPopover } from './popover';
-import { pitchName } from '../model/music';
+import { useEffect, useRef, useState } from "react";
+import { setTuning } from "../editor/actions";
+import { useAnchoredPopover } from "./popover";
+import { pitchName } from "../model/music";
 import {
   matchPreset,
   MAX_STRINGS,
@@ -10,8 +10,8 @@ import {
   presetsFor,
   spellTuning,
   tuningLabel,
-} from '../model/tunings';
-import type { Track } from '../model/types';
+} from "../model/tunings";
+import type { Track } from "../model/types";
 
 /** Tuning button + popover for a guitar or bass track: presets, per-string adjustment, string count. */
 export function TuningPicker({ track }: { track: Track }) {
@@ -26,13 +26,13 @@ export function TuningPicker({ track }: { track: Track }) {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === "Escape") setOpen(false);
     };
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
@@ -41,8 +41,14 @@ export function TuningPicker({ track }: { track: Track }) {
   const current = matchPreset(track.kind, tuning);
   const retune = (next: number[]) => setTuning(track.id, next);
   const nudge = (string: number, delta: number) =>
-    retune(tuning.map((p, i) => (i === string ? Math.min(127, Math.max(0, p + delta)) : p)));
-  const counts = [...new Set(presets.map((p) => p.pitches.length))].sort((a, b) => a - b);
+    retune(
+      tuning.map((p, i) =>
+        i === string ? Math.min(127, Math.max(0, p + delta)) : p,
+      ),
+    );
+  const counts = [...new Set(presets.map((p) => p.pitches.length))].sort(
+    (a, b) => a - b,
+  );
 
   return (
     <div className="tuning" ref={ref}>
@@ -56,11 +62,16 @@ export function TuningPicker({ track }: { track: Track }) {
         {tuningLabel(track.kind, tuning)}
       </button>
       {open && (
-        <div className="tuning-pop" style={style} role="dialog" aria-label={`${track.name} tuning`}>
+        <div
+          className="tuning-pop"
+          style={style}
+          role="dialog"
+          aria-label={`${track.name} tuning`}
+        >
           <label className="field">
             Preset
             <select
-              value={current ? presets.indexOf(current) : 'custom'}
+              value={current ? presets.indexOf(current) : "custom"}
               onChange={(e) => retune(presets[Number(e.target.value)].pitches)}
             >
               {!current && (
@@ -86,11 +97,19 @@ export function TuningPicker({ track }: { track: Track }) {
             {tuning.map((pitch, s) => (
               <div key={s} className="tuning-row">
                 <span className="tuning-index">{s + 1}</span>
-                <button onClick={() => nudge(s, -1)} aria-label={`Lower string ${s + 1}`} title="Down a semitone">
+                <button
+                  onClick={() => nudge(s, -1)}
+                  aria-label={`Lower string ${s + 1}`}
+                  title="Down a semitone"
+                >
                   −
                 </button>
                 <span className="tuning-note">{pitchName(pitch)}</span>
-                <button onClick={() => nudge(s, 1)} aria-label={`Raise string ${s + 1}`} title="Up a semitone">
+                <button
+                  onClick={() => nudge(s, 1)}
+                  aria-label={`Raise string ${s + 1}`}
+                  title="Up a semitone"
+                >
                   +
                 </button>
               </div>
@@ -100,15 +119,26 @@ export function TuningPicker({ track }: { track: Track }) {
           <div className="tuning-actions">
             <button
               disabled={tuning.length >= MAX_STRINGS}
-              onClick={() => retune([...tuning, Math.max(0, tuning[tuning.length - 1] - NEW_STRING_INTERVAL)])}
+              onClick={() =>
+                retune([
+                  ...tuning,
+                  Math.max(0, tuning[tuning.length - 1] - NEW_STRING_INTERVAL),
+                ])
+              }
             >
               + Low string
             </button>
-            <button disabled={tuning.length <= MIN_STRINGS} onClick={() => retune(tuning.slice(0, -1))}>
+            <button
+              disabled={tuning.length <= MIN_STRINGS}
+              onClick={() => retune(tuning.slice(0, -1))}
+            >
               − Low string
             </button>
           </div>
-          <p className="tuning-note-text">Notes keep their string and fret when you retune, so the tab stays the same.</p>
+          <p className="tuning-note-text">
+            Notes keep their string and fret when you retune, so the tab stays
+            the same.
+          </p>
         </div>
       )}
     </div>

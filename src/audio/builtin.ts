@@ -1,17 +1,17 @@
 /** The default engine: synthesized in the browser, nothing to download. */
-import { midiToFrequency } from '../model/music';
-import type { ID, Song, Track } from '../model/types';
-import { audio } from './context';
-import { DrumSynth } from './drums';
-import { PianoSynth } from './piano';
-import type { SoundEngine } from './engine';
-import type { Spread } from './spread';
+import { midiToFrequency } from "../model/music";
+import type { ID, Song, Track } from "../model/types";
+import { audio } from "./context";
+import { DrumSynth } from "./drums";
+import { PianoSynth } from "./piano";
+import type { SoundEngine } from "./engine";
+import type { Spread } from "./spread";
 
 /**
  * How many times the initial noise burst is smoothed. More smoothing removes high harmonics
  * from the pluck: a guitar pick is bright, a bass played with fingers is round.
  */
-const SMOOTHING: Record<'guitar' | 'bass', number> = { guitar: 0, bass: 6 };
+const SMOOTHING: Record<"guitar" | "bass", number> = { guitar: 0, bass: 6 };
 
 /** Karplus-Strong plucked string, rendered once per pitch and tone, and cached. */
 /** Palm muting: extra smoothing (darker attack) and how long the damped string takes to die away (to -40 dB). */
@@ -22,8 +22,13 @@ class PluckSynth {
   private cache = new Map<string, { buffer: AudioBuffer; rate: number }>();
 
   /** `take` keys the cache: each panned track renders its own noise bursts, so doubled parts don't sound identical. */
-  private voice(midi: number, tone: 'guitar' | 'bass', muted: boolean, take: string) {
-    const key = `${take}:${tone}:${midi}:${muted ? 'pm' : ''}`;
+  private voice(
+    midi: number,
+    tone: "guitar" | "bass",
+    muted: boolean,
+    take: string,
+  ) {
+    const key = `${take}:${tone}:${midi}:${muted ? "pm" : ""}`;
     const hit = this.cache.get(key);
     if (hit) return hit;
     const { ctx } = audio();
@@ -44,7 +49,11 @@ class PluckSynth {
       ring[i] = (r + prev) * 0.5;
       prev = r;
     }
-    for (let pass = 0; pass < SMOOTHING[tone] + (muted ? MUTED_SMOOTHING : 0); pass++) {
+    for (
+      let pass = 0;
+      pass < SMOOTHING[tone] + (muted ? MUTED_SMOOTHING : 0);
+      pass++
+    ) {
       let last = ring[period - 1];
       for (let i = 0; i < period; i++) {
         const cur = ring[i];
@@ -77,12 +86,12 @@ class PluckSynth {
     when: number,
     duration: number,
     velocity = 96,
-    tone: 'guitar' | 'bass' = 'guitar',
+    tone: "guitar" | "bass" = "guitar",
     muted = false,
     spread?: { take: string; cents: number },
   ): AudioScheduledSourceNode[] {
     const { ctx } = audio();
-    const { buffer, rate } = this.voice(midi, tone, muted, spread?.take ?? '');
+    const { buffer, rate } = this.voice(midi, tone, muted, spread?.take ?? "");
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = rate * Math.pow(2, (spread?.cents ?? 0) / 1200);
@@ -147,9 +156,11 @@ export class BuiltInEngine implements SoundEngine {
       // Short glides so moving a slider during playback doesn't click.
       const now = strip.pan.context.currentTime;
       const pan = pans.get(id) ?? track.pan;
-      if (strip.pan.pan.value !== pan) strip.pan.pan.setTargetAtTime(pan, now, 0.01);
+      if (strip.pan.pan.value !== pan)
+        strip.pan.pan.setTargetAtTime(pan, now, 0.01);
       const gain = faderGain(track.volume);
-      if (strip.fader.gain.value !== gain) strip.fader.gain.setTargetAtTime(gain, now, 0.01);
+      if (strip.fader.gain.value !== gain)
+        strip.fader.gain.setTargetAtTime(gain, now, 0.01);
     }
   }
 
@@ -157,14 +168,28 @@ export class BuiltInEngine implements SoundEngine {
     this.bus(track).pan.setTargetAtTime(pan, when, 0.01);
   }
 
-  playNote(track: Track, pitch: number, when: number, duration: number, velocity: number, palmMute = false) {
+  playNote(
+    track: Track,
+    pitch: number,
+    when: number,
+    duration: number,
+    velocity: number,
+    palmMute = false,
+  ) {
     const dest = this.bus(track);
     const spread = this.spread.get(track.id);
     const nodes =
-      track.kind === 'drums'
+      track.kind === "drums"
         ? this.drums.play(pitch, when, velocity, dest)
-        : track.kind === 'piano'
-          ? this.piano.play(pitch, when, duration, velocity, dest, spread?.cents)
+        : track.kind === "piano"
+          ? this.piano.play(
+              pitch,
+              when,
+              duration,
+              velocity,
+              dest,
+              spread?.cents,
+            )
           : this.strings.play(
               dest,
               pitch,
@@ -177,16 +202,18 @@ export class BuiltInEngine implements SoundEngine {
             );
     for (const n of nodes) {
       this.sources.add(n);
-      n.addEventListener('ended', () => this.sources.delete(n));
+      n.addEventListener("ended", () => this.sources.delete(n));
     }
   }
 
   preview(_song: Song, track: Track, pitch: number, palmMute = false) {
     const when = audio().ctx.currentTime + 0.01;
     const dest = this.bus(track);
-    if (track.kind === 'drums') this.drums.play(pitch, when, 100, dest);
-    else if (track.kind === 'piano') this.piano.play(pitch, when, 0.6, 96, dest);
-    else if (palmMute) this.strings.play(dest, pitch, when, MUTED_DECAY_S, 82, track.kind, true);
+    if (track.kind === "drums") this.drums.play(pitch, when, 100, dest);
+    else if (track.kind === "piano")
+      this.piano.play(pitch, when, 0.6, 96, dest);
+    else if (palmMute)
+      this.strings.play(dest, pitch, when, MUTED_DECAY_S, 82, track.kind, true);
     else this.strings.play(dest, pitch, when, 0.6, 96, track.kind);
   }
 

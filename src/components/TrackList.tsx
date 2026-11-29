@@ -1,37 +1,48 @@
-import { useState } from 'react';
-import * as act from '../editor/actions';
-import type { EditorState } from '../editor/editorStore';
-import { useStore } from '../editor/editorStore';
-import { sound } from '../editor/sound';
-import { sortedTracks } from '../model/commands';
-import { familyOf, groupByFamily, type Instrument } from '../model/gm';
-import { instrumentChoices, isStringed } from '../model/instruments';
-import { meter } from '../model/meter';
-import { panAt, panChanges, panStart } from '../model/pan';
-import { tuningLabel } from '../model/tunings';
-import type { Song, Track, TrackKind } from '../model/types';
-import { AddTrackMenu } from './InstrumentPicker';
-import { Patterns } from './Patterns';
-import { TuningPicker } from './TuningPicker';
+import { useState } from "react";
+import * as act from "../editor/actions";
+import type { EditorState } from "../editor/editorStore";
+import { useStore } from "../editor/editorStore";
+import { sound } from "../editor/sound";
+import { sortedTracks } from "../model/commands";
+import { familyOf, groupByFamily, type Instrument } from "../model/gm";
+import { instrumentChoices, isStringed } from "../model/instruments";
+import { meter } from "../model/meter";
+import { panAt, panChanges, panStart } from "../model/pan";
+import { tuningLabel } from "../model/tunings";
+import type { Song, Track, TrackKind } from "../model/types";
+import { AddTrackMenu } from "./InstrumentPicker";
+import { Patterns } from "./Patterns";
+import { TuningPicker } from "./TuningPicker";
 
 const ICONS: Record<TrackKind, string> = {
-  guitar: '🎸',
-  bass: '🎸',
-  piano: '🎹',
-  drums: '🥁',
+  guitar: "🎸",
+  bass: "🎸",
+  piano: "🎹",
+  drums: "🥁",
 };
 /** Piano-roll tracks playing something other than a piano. */
-const OTHER_INSTRUMENT_ICON = '🎵';
+const OTHER_INSTRUMENT_ICON = "🎵";
 
 const key = (i: { bank: number; program: number }) => `${i.bank}:${i.program}`;
 
 function instrumentName(track: Track, font: Instrument[] | null) {
-  const found = instrumentChoices(track.kind, font).find((i) => key(i) === key(track));
-  return found?.name ?? `${track.bank ? `Bank ${track.bank} ` : ''}Program ${track.program + 1}`;
+  const found = instrumentChoices(track.kind, font).find(
+    (i) => key(i) === key(track),
+  );
+  return (
+    found?.name ??
+    `${track.bank ? `Bank ${track.bank} ` : ""}Program ${track.program + 1}`
+  );
 }
 
 /** The active track's instrument menu (grouped by family on piano-roll tracks, which can play anything). */
-function InstrumentSelect({ track, font }: { track: Track; font: Instrument[] | null }) {
+function InstrumentSelect({
+  track,
+  font,
+}: {
+  track: Track;
+  font: Instrument[] | null;
+}) {
   const choices = instrumentChoices(track.kind, font);
   const current = choices.find((i) => key(i) === key(track));
   const option = (i: Instrument) => (
@@ -48,13 +59,15 @@ function InstrumentSelect({ track, font }: { track: Track; font: Instrument[] | 
         if (next) act.setInstrument(track.id, next, current?.name);
       }}
       title={
-        track.kind === 'drums'
-          ? 'Drum kit (heard with a SoundFont that has it; exported to MIDI)'
-          : 'Instrument (heard with a SoundFont; exported to MIDI)'
+        track.kind === "drums"
+          ? "Drum kit (heard with a SoundFont that has it; exported to MIDI)"
+          : "Instrument (heard with a SoundFont; exported to MIDI)"
       }
     >
-      {!current && <option value={key(track)}>{instrumentName(track, font)}</option>}
-      {track.kind === 'piano'
+      {!current && (
+        <option value={key(track)}>{instrumentName(track, font)}</option>
+      )}
+      {track.kind === "piano"
         ? groupByFamily(choices).map(({ family, instruments }) => (
             <optgroup key={family} label={family}>
               {instruments.map(option)}
@@ -68,7 +81,7 @@ function InstrumentSelect({ track, font }: { track: Track; font: Instrument[] | 
 /** "C" at centre, otherwise how far left or right, e.g. "L 30", "R 100". */
 export function panLabel(pan: number): string {
   const amount = Math.round(Math.abs(pan) * 100);
-  return amount === 0 ? 'C' : `${pan < 0 ? 'L' : 'R'} ${amount}`;
+  return amount === 0 ? "C" : `${pan < 0 ? "L" : "R"} ${amount}`;
 }
 
 /**
@@ -76,24 +89,36 @@ export function panLabel(pan: number): string {
  * (or the whole track, without changes) up to the next change. The button beside it starts a new pan at the
  * cursor's bar, or removes the change that starts there. Double-click centres it.
  */
-function PanSlider({ song, track, bar }: { song: Song; track: Track; bar: number }) {
+function PanSlider({
+  song,
+  track,
+  bar,
+}: {
+  song: Song;
+  track: Track;
+  bar: number;
+}) {
   const pan = panAt(song, track.id, bar);
   const changes = panChanges(song, track.id);
   const from = panStart(song, track.id, bar);
   const until = changes.find((p) => p.bar > bar)?.bar;
   const bars =
-    until === undefined ? `${from + 1}+` : until - 1 === from ? `${from + 1}` : `${from + 1}–${until}`;
+    until === undefined
+      ? `${from + 1}+`
+      : until - 1 === from
+        ? `${from + 1}`
+        : `${from + 1}–${until}`;
   const span = !changes.length
-    ? 'the whole track'
+    ? "the whole track"
     : until === undefined
       ? `bar ${from + 1} on`
-      : `bar${until - 1 === from ? '' : 's'} ${bars}`;
+      : `bar${until - 1 === from ? "" : "s"} ${bars}`;
   return (
     <div className="track-pan">
       <label
         title={`Pan for ${span}: where the track sits between the left and right speakers (double-click to centre)`}
       >
-        <span className="muted">{changes.length ? `Pan ${bars}` : 'Pan'}</span>
+        <span className="muted">{changes.length ? `Pan ${bars}` : "Pan"}</span>
         <input
           type="range"
           min={-100}
@@ -162,7 +187,8 @@ export function TrackList({ song, ed }: { song: Song; ed: EditorState }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const bar = meter(song).barAt(ed.cursor);
   const counts = new Map<string, number>();
-  for (const n of Object.values(song.notes)) counts.set(n.trackId, (counts.get(n.trackId) ?? 0) + 1);
+  for (const n of Object.values(song.notes))
+    counts.set(n.trackId, (counts.get(n.trackId) ?? 0) + 1);
 
   return (
     <aside className="tracklist" aria-label="Tracks">
@@ -186,21 +212,26 @@ export function TrackList({ song, ed }: { song: Song; ed: EditorState }) {
                 : null,
           ]
             .filter(Boolean)
-            .join(' · ');
+            .join(" · ");
           return (
             <li
               key={t.id}
               className={[
-                'track-row',
-                active ? 'active' : '',
-                muted ? 'muted-track' : '',
-                silent ? 'silent-track' : '',
-              ].join(' ')}
+                "track-row",
+                active ? "active" : "",
+                muted ? "muted-track" : "",
+                silent ? "silent-track" : "",
+              ].join(" ")}
               onClick={() => act.selectTrack(t.id)}
             >
               <div className="track-line">
-                <span className={`tab-icon ${t.kind}`} title={t.kind === 'piano' ? familyOf(t.program) : undefined}>
-                  {t.kind === 'piano' && t.program >= 8 ? OTHER_INSTRUMENT_ICON : ICONS[t.kind]}
+                <span
+                  className={`tab-icon ${t.kind}`}
+                  title={t.kind === "piano" ? familyOf(t.program) : undefined}
+                >
+                  {t.kind === "piano" && t.program >= 8
+                    ? OTHER_INSTRUMENT_ICON
+                    : ICONS[t.kind]}
                 </span>
                 {renaming === t.id ? (
                   <input
@@ -212,28 +243,40 @@ export function TrackList({ song, ed }: { song: Song; ed: EditorState }) {
                       setRenaming(null);
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                      if (e.key === 'Escape') setRenaming(null);
+                      if (e.key === "Enter")
+                        (e.target as HTMLInputElement).blur();
+                      if (e.key === "Escape") setRenaming(null);
                     }}
                   />
                 ) : (
-                  <span className="track-name" onDoubleClick={() => setRenaming(t.id)} title="Double-click to rename">
+                  <span
+                    className="track-name"
+                    onDoubleClick={() => setRenaming(t.id)}
+                    title="Double-click to rename"
+                  >
                     {t.name}
                   </span>
                 )}
-                <span className="track-btns" onClick={(e) => e.stopPropagation()}>
+                <span
+                  className="track-btns"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
-                    className={muted ? 'tab-btn on' : 'tab-btn'}
+                    className={muted ? "tab-btn on" : "tab-btn"}
                     onClick={() => act.toggleMute(t.id)}
-                    title={muted ? 'Unmute' : 'Mute'}
+                    title={muted ? "Unmute" : "Mute"}
                     aria-pressed={muted}
                   >
                     M
                   </button>
                   <button
-                    className={soloed ? 'tab-btn on solo' : 'tab-btn'}
+                    className={soloed ? "tab-btn on solo" : "tab-btn"}
                     onClick={(e) => act.toggleSolo(t.id, e.altKey)}
-                    title={soloed ? 'Unsolo' : 'Solo: play only soloed tracks (Alt-click to solo just this one)'}
+                    title={
+                      soloed
+                        ? "Unsolo"
+                        : "Solo: play only soloed tracks (Alt-click to solo just this one)"
+                    }
                     aria-pressed={soloed}
                   >
                     S
@@ -260,7 +303,9 @@ export function TrackList({ song, ed }: { song: Song; ed: EditorState }) {
               ) : (
                 <div className="track-sub muted">
                   {summary}
-                  {counts.get(t.id) ? ` · ${counts.get(t.id)} note${counts.get(t.id) === 1 ? '' : 's'}` : ''}
+                  {counts.get(t.id)
+                    ? ` · ${counts.get(t.id)} note${counts.get(t.id) === 1 ? "" : "s"}`
+                    : ""}
                 </div>
               )}
               <VolumeSlider track={t} />

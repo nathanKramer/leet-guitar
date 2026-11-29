@@ -3,13 +3,16 @@
  * The clipboard keeps each note's real pitch; placing it on the target track turns that
  * pitch back into a lane and fret for that instrument.
  */
-import { isStringed } from './instruments';
-import type { PatternNote, Track, TrackKind } from './types';
+import { isStringed } from "./instruments";
+import type { PatternNote, Track, TrackKind } from "./types";
 
 export type ClipNote = PatternNote;
 
 /** Copy the named fields that are present (palm mute is only stored when set). */
-function pick<T extends object, K extends keyof T>(o: T, ...keys: K[]): Pick<T, K> {
+function pick<T extends object, K extends keyof T>(
+  o: T,
+  ...keys: K[]
+): Pick<T, K> {
   const out = {} as Pick<T, K>;
   for (const k of keys) if (o[k] !== undefined) out[k] = o[k];
   return out;
@@ -59,13 +62,18 @@ function fitPitch(pitch: number, lo: number, hi: number): number | null {
 
 /** Drum hits only go on drum tracks; pitched notes (guitar, bass, piano) go on any pitched track. */
 export function canPlace(from: TrackKind, to: TrackKind): boolean {
-  return (from === 'drums') === (to === 'drums');
+  return (from === "drums") === (to === "drums");
 }
 
 export function placeClip(clip: Clip, target: Track): Placement {
-  const result: Placement = { notes: [], octaveShifted: 0, dropped: 0, refused: false };
+  const result: Placement = {
+    notes: [],
+    octaveShifted: 0,
+    dropped: 0,
+    refused: false,
+  };
   if (!canPlace(clip.kind, target.kind)) return { ...result, refused: true };
-  const toDrums = target.kind === 'drums';
+  const toDrums = target.kind === "drums";
 
   // Identical instrument: keep exactly what was copied, fingering included.
   if (clip.kind === target.kind && sameTuning(clip.tuning, target.tuning)) {
@@ -88,7 +96,13 @@ export function placeClip(clip: Clip, target: Track): Placement {
         continue;
       }
       if (pitch !== n.pitch) result.octaveShifted++;
-      result.notes.push({ string: lane, fret: 0, offset: n.offset, duration: n.duration, velocity: n.velocity });
+      result.notes.push({
+        string: lane,
+        fret: 0,
+        offset: n.offset,
+        duration: n.duration,
+        velocity: n.velocity,
+      });
     }
     return result;
   }
@@ -117,7 +131,7 @@ function matchStrings(clip: Clip, target: Track, result: Placement): Placement {
   let bestCount = 0;
   for (const offset of STRING_OFFSETS) {
     const count = clip.notes.filter((n) => counterpart(n, offset) >= 0).length;
-    if (count > bestCount) (best = offset), (bestCount = count);
+    if (count > bestCount) ((best = offset), (bestCount = count));
   }
   if (!bestCount) return fretClip(clip.notes, target, result);
 
@@ -129,7 +143,11 @@ function matchStrings(clip: Clip, target: Track, result: Placement): Placement {
       rest.push({ ...n, pitch: n.pitch + best });
       continue;
     }
-    result.notes.push({ string: s, fret: n.fret, ...pick(n, 'offset', 'duration', 'velocity', 'palmMute') });
+    result.notes.push({
+      string: s,
+      fret: n.fret,
+      ...pick(n, "offset", "duration", "velocity", "palmMute"),
+    });
     taken.set(n.offset, (taken.get(n.offset) ?? new Set()).add(s));
   }
   return rest.length ? fretClip(rest, target, result, taken) : result;
@@ -162,7 +180,9 @@ function shiftCost(from: number, to: number): number {
 
 /** Hand positions (index-finger fret) from which a shape's fretted notes are all in reach. */
 function handPositions(spots: Array<Spot | null>): number[] | null {
-  const frets = spots.filter((x): x is Spot => !!x && x.fret > 0).map((x) => x.fret);
+  const frets = spots
+    .filter((x): x is Spot => !!x && x.fret > 0)
+    .map((x) => x.fret);
   if (!frets.length) return null; // only open strings: the hand can be anywhere
   const lo = Math.max(1, Math.max(...frets) - HAND_REACH);
   const hi = Math.min(...frets);
@@ -203,16 +223,26 @@ function fretClip(
     .map((offset) => {
       let group = byOffset.get(offset)!;
       const seen = new Set<number>();
-      const unique = group.filter((n) => (seen.has(n.pitch) ? false : (seen.add(n.pitch), true)));
+      const unique = group.filter((n) =>
+        seen.has(n.pitch) ? false : (seen.add(n.pitch), true),
+      );
       result.dropped += group.length - unique.length;
       group = unique.sort((a, b) => b.pitch - a.pitch);
       if (group.length > target.tuning.length) {
         // Keep the top and bottom voices; drop inner ones.
-        const keep = [...group.slice(0, target.tuning.length - 1), group[group.length - 1]];
+        const keep = [
+          ...group.slice(0, target.tuning.length - 1),
+          group[group.length - 1],
+        ];
         result.dropped += group.length - keep.length;
         group = keep;
       }
-      const options = fingerings(group.map((n) => n.pitch), target, CANDIDATES, taken.get(offset));
+      const options = fingerings(
+        group.map((n) => n.pitch),
+        target,
+        CANDIDATES,
+        taken.get(offset),
+      );
       return { offset, notes: group, options };
     });
 
@@ -229,7 +259,11 @@ function fretClip(
     const before = gi > 0 ? groups[gi - 1] : null;
     const next: State[] = [];
     g.options.forEach((opt, oi) => {
-      const positions = handPositions(opt.spots) ?? (prev.length ? [...new Set(prev.map((s) => s.position))] : [START_HAND]);
+      const positions =
+        handPositions(opt.spots) ??
+        (prev.length
+          ? [...new Set(prev.map((s) => s.position))]
+          : [START_HAND]);
       for (const position of positions) {
         let best: State | null = null;
         let bestCost = Infinity;
@@ -241,12 +275,18 @@ function fretClip(
             for (const spot of opt.spots) {
               if (!spot) continue;
               const k = prevSpots.findIndex((p) => p?.string === spot.string);
-              if (k >= 0 && before.offset + before.notes[k].duration > g.offset) c += 3;
+              if (k >= 0 && before.offset + before.notes[k].duration > g.offset)
+                c += 3;
             }
           }
-          if (c < bestCost) (bestCost = c), (best = s);
+          if (c < bestCost) ((bestCost = c), (best = s));
         }
-        next.push({ option: oi, position, cost: (prev.length ? bestCost : position * 0.05) + opt.cost, back: best });
+        next.push({
+          option: oi,
+          position,
+          cost: (prev.length ? bestCost : position * 0.05) + opt.cost,
+          back: best,
+        });
       }
     });
     prev = next;
@@ -254,7 +294,10 @@ function fretClip(
 
   // Walk back from the cheapest end state.
   const chosen: number[] = [];
-  let s: State | null = prev.reduce<State | null>((a, b) => (!a || b.cost < a.cost ? b : a), null);
+  let s: State | null = prev.reduce<State | null>(
+    (a, b) => (!a || b.cost < a.cost ? b : a),
+    null,
+  );
   while (s) {
     chosen.unshift(s.option);
     s = s.back;
@@ -264,7 +307,11 @@ function fretClip(
     g.notes.forEach((n, i) => {
       const spot = spots[i];
       if (!spot) result.dropped++;
-      else result.notes.push({ ...spot, ...pick(n, 'offset', 'duration', 'velocity', 'palmMute') });
+      else
+        result.notes.push({
+          ...spot,
+          ...pick(n, "offset", "duration", "velocity", "palmMute"),
+        });
     });
   });
   return result;
@@ -276,14 +323,16 @@ function fretClip(
  */
 export function fingerings(
   pitches: number[],
-  track: Pick<Track, 'tuning' | 'frets'>,
+  track: Pick<Track, "tuning" | "frets">,
   limit: number,
   blocked: Set<number> = new Set(),
 ): Fingering[] {
   const options = pitches.map((p) =>
     track.tuning
       .map((open, string) => ({ string, fret: p - open }))
-      .filter((o) => o.fret >= 0 && o.fret <= track.frets && !blocked.has(o.string)),
+      .filter(
+        (o) => o.fret >= 0 && o.fret <= track.frets && !blocked.has(o.string),
+      ),
   );
   const found: Fingering[] = [];
   const chosen: Array<Spot | null> = [];
@@ -292,7 +341,8 @@ export function fingerings(
   const shapeCost = () => {
     const placed = chosen.filter((c): c is Spot => !!c);
     const fretted = placed.filter((c) => c.fret > 0).map((c) => c.fret);
-    const span = fretted.length > 1 ? Math.max(...fretted) - Math.min(...fretted) : 0;
+    const span =
+      fretted.length > 1 ? Math.max(...fretted) - Math.min(...fretted) : 0;
     return (
       (pitches.length - placed.length) * 100 +
       Math.max(0, span - COMFORTABLE_SPAN) * 10 +
@@ -323,7 +373,10 @@ export function fingerings(
 }
 
 /** The single most comfortable shape for a chord, ignoring what comes before or after. */
-export function bestFingering(pitches: number[], track: Pick<Track, 'tuning' | 'frets'>): Array<Spot | null> {
+export function bestFingering(
+  pitches: number[],
+  track: Pick<Track, "tuning" | "frets">,
+): Array<Spot | null> {
   return fingerings(pitches, track, 1)[0]?.spots ?? pitches.map(() => null);
 }
 
@@ -335,18 +388,22 @@ export function bestFingering(pitches: number[], track: Pick<Track, 'tuning' | '
  */
 export function spotForPitch(
   pitch: number,
-  track: Pick<Track, 'tuning' | 'frets'>,
+  track: Pick<Track, "tuning" | "frets">,
   near: number[] = [],
   blocked: Set<number> = new Set(),
 ): Spot | null {
-  const fretted = near.filter((f) => f > 0).map((fret) => ({ string: 0, fret }));
+  const fretted = near
+    .filter((f) => f > 0)
+    .map((fret) => ({ string: 0, fret }));
   const positions = handPositions(fretted);
   const cost = (fret: number) => {
     if (!positions) return fret;
     // Open strings sound from any position, but a fretted note in reach is the more natural choice.
     if (fret === 0) return 0.5;
     const shift = Math.min(
-      ...positions.map((p) => (fret < p ? p - fret : fret > p + HAND_REACH ? fret - p - HAND_REACH : 0)),
+      ...positions.map((p) =>
+        fret < p ? p - fret : fret > p + HAND_REACH ? fret - p - HAND_REACH : 0,
+      ),
     );
     return (shift ? 1 + 0.3 * shift : 0) + fret * 0.01;
   };

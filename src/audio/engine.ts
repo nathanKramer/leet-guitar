@@ -1,5 +1,5 @@
-import type { ID, Song, Track } from '../model/types';
-import type { Spread } from './spread';
+import type { ID, Song, Track } from "../model/types";
+import type { Spread } from "./spread";
 
 /**
  * Something that turns notes into sound. The Player owns timing (what to play when);
@@ -9,7 +9,14 @@ export interface SoundEngine {
   /** Called when playback starts, e.g. to send program changes for each track. */
   prepare(song: Song): void | Promise<void>;
   /** Schedule a note. `when` is in AudioContext seconds; `duration` in seconds. */
-  playNote(track: Track, pitch: number, when: number, duration: number, velocity: number, palmMute?: boolean): void;
+  playNote(
+    track: Track,
+    pitch: number,
+    when: number,
+    duration: number,
+    velocity: number,
+    palmMute?: boolean,
+  ): void;
   /** Sound a note right away (placing notes, hitting pads). */
   preview(song: Song, track: Track, pitch: number, palmMute?: boolean): void;
   /**

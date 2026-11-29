@@ -1,6 +1,6 @@
-import type { DocState, StampedOp } from '../model/crdt';
-import type { DocumentStore } from '../model/store';
-import type { Awareness, PeerState } from './awareness';
+import type { DocState, StampedOp } from "../model/crdt";
+import type { DocumentStore } from "../model/store";
+import type { Awareness, PeerState } from "./awareness";
 
 /**
  * A transport that keeps a DocumentStore in sync with peers.
@@ -14,8 +14,8 @@ export interface SyncProvider {
 }
 
 export type SyncMessage =
-  | { type: 'ops'; from: string; ops: StampedOp[] }
-  | { type: 'hello'; from: string }
-  | { type: 'snapshot'; from: string; to: string; state: DocState }
-  | { type: 'presence'; from: string; state: PeerState }
-  | { type: 'bye'; from: string };
+  | { type: "ops"; from: string; ops: StampedOp[] }
+  | { type: "hello"; from: string }
+  | { type: "snapshot"; from: string; to: string; state: DocState }
+  | { type: "presence"; from: string; state: PeerState }
+  | { type: "bye"; from: string };

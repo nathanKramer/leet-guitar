@@ -2,8 +2,8 @@
  * SoundFont playback (.sf2 / .sf3 / .dls) via spessasynth_lib. Loaded lazily: this module
  * and the synth's audio worklet are only fetched once someone loads a SoundFont.
  */
-import { WorkletSynthesizer } from 'spessasynth_lib';
-import processorUrl from 'spessasynth_lib/dist/spessasynth_processor.min.js?url';
+import { WorkletSynthesizer } from "spessasynth_lib";
+import processorUrl from "spessasynth_lib/dist/spessasynth_processor.min.js?url";
 import {
   MUTED_GUITAR_PROGRAM,
   PALM_MUTE_MAX_S,
@@ -12,13 +12,13 @@ import {
   trackChannels,
   usesMutedProgram,
   volumeValue,
-} from '../midi/channels';
-import { GM_PROGRAM_NAMES, type Instrument } from '../model/gm';
-import type { ID, Song, Track } from '../model/types';
-import { audio } from './context';
-import type { SoundEngine } from './engine';
-import type { Spread } from './spread';
-import { LOOKAHEAD_S } from './player';
+} from "../midi/channels";
+import { GM_PROGRAM_NAMES, type Instrument } from "../model/gm";
+import type { ID, Song, Track } from "../model/types";
+import { audio } from "./context";
+import type { SoundEngine } from "./engine";
+import type { Spread } from "./spread";
+import { LOOKAHEAD_S } from "./player";
 
 const workletLoaded = new WeakSet<BaseAudioContext>();
 const PROBE_CHANNEL = 15;
@@ -60,11 +60,13 @@ export class SoundFontEngine implements SoundEngine {
     this.out.connect(master);
     synth.connect(this.out);
     // `worklet` is protected in the typings; tapping its port is how we read the synth clock.
-    const port = (synth as unknown as { worklet: AudioWorkletNode }).worklet.port;
+    const port = (synth as unknown as { worklet: AudioWorkletNode }).worklet
+      .port;
     const handle = port.onmessage;
     port.onmessage = (e: MessageEvent) => {
-      const t = (e.data as Array<{ currentTime?: number }> | undefined)?.[0]?.currentTime;
-      if (typeof t === 'number') this.offsetSamples.push(t - ctx.currentTime);
+      const t = (e.data as Array<{ currentTime?: number }> | undefined)?.[0]
+        ?.currentTime;
+      if (typeof t === "number") this.offsetSamples.push(t - ctx.currentTime);
       handle?.call(port, e);
     };
   }
@@ -80,16 +82,20 @@ export class SoundFontEngine implements SoundEngine {
     const engine = new SoundFontEngine(synth);
     try {
       // The synth takes ownership of the buffer; keep the caller's copy intact.
-      await synth.soundBankManager.addSoundBank(data.slice(0), 'main');
+      await synth.soundBankManager.addSoundBank(data.slice(0), "main");
       await synth.isReady;
       // The preset list arrives from the worklet as an event; wait for it so the instrument menus can use it.
       if (!synth.presetList.length) {
         await new Promise<void>((resolve) => {
           const timer = setTimeout(resolve, 3000);
-          synth.eventHandler.addEvent('presetListChange', 'leet-guitar-presets', () => {
-            clearTimeout(timer);
-            resolve();
-          });
+          synth.eventHandler.addEvent(
+            "presetListChange",
+            "leet-guitar-presets",
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+          );
         });
       }
     } catch (err) {
@@ -107,7 +113,8 @@ export class SoundFontEngine implements SoundEngine {
       await new Promise((r) => setTimeout(r, 15));
     }
     // Messages arrive slightly after they were sent, so the largest sample is the least delayed.
-    if (this.offsetSamples.length) this.clockOffset = Math.max(...this.offsetSamples);
+    if (this.offsetSamples.length)
+      this.clockOffset = Math.max(...this.offsetSamples);
   }
 
   async prepare(song: Song) {
@@ -130,7 +137,8 @@ export class SoundFontEngine implements SoundEngine {
       if (ch !== undefined) this.setInstrument(ch, track, track.program);
     }
     this.muteChannels = palmMuteChannels(song);
-    for (const [id, ch] of this.muteChannels) this.setInstrument(ch, song.tracks[id], MUTED_GUITAR_PROGRAM, 0);
+    for (const [id, ch] of this.muteChannels)
+      this.setInstrument(ch, song.tracks[id], MUTED_GUITAR_PROGRAM, 0);
     await this.syncClock();
     // Mixed after the clock probe, which sets channel volume on PROBE_CHANNEL (a track may play on it).
     this.sentPan.clear();
@@ -158,8 +166,10 @@ export class SoundFontEngine implements SoundEngine {
         this.synth.controllerChange(ch, 7, volume);
         this.sentVolume.set(ch, volume);
       }
-      if (track.kind === 'drums') return;
-      const bend = Math.round(8192 + ((spread.get(track.id)?.cents ?? 0) / 100) * 4096);
+      if (track.kind === "drums") return;
+      const bend = Math.round(
+        8192 + ((spread.get(track.id)?.cents ?? 0) / 100) * 4096,
+      );
       if (this.sentBend.get(ch) !== bend) {
         this.synth.pitchWheel(ch, bend);
         this.sentBend.set(ch, bend);
@@ -171,15 +181,27 @@ export class SoundFontEngine implements SoundEngine {
 
   schedulePan(track: Track, pan: number, when: number) {
     const value = panValue(pan);
-    for (const ch of [this.channels.get(track.id), this.muteChannels.get(track.id)]) {
+    for (const ch of [
+      this.channels.get(track.id),
+      this.muteChannels.get(track.id),
+    ]) {
       if (ch === undefined) continue;
-      this.synth.controllerChange(ch, 10, value, { time: when + this.clockOffset });
+      this.synth.controllerChange(ch, 10, value, {
+        time: when + this.clockOffset,
+      });
       // Not sent yet, so the next mix sends this channel's pan again rather than trusting the cache.
       this.sentPan.delete(ch);
     }
   }
 
-  playNote(track: Track, pitch: number, when: number, duration: number, velocity: number, palmMute = false) {
+  playNote(
+    track: Track,
+    pitch: number,
+    when: number,
+    duration: number,
+    velocity: number,
+    palmMute = false,
+  ) {
     const muteCh = palmMute ? this.muteChannels.get(track.id) : undefined;
     const ch = muteCh ?? this.channels.get(track.id);
     if (ch === undefined) return;
@@ -199,12 +221,19 @@ export class SoundFontEngine implements SoundEngine {
     this.synth.noteOn(ch, pitch, palmMute ? 85 : 100);
     if (muted) this.setInstrument(ch, track, track.program);
     const length = palmMute ? PALM_MUTE_MAX_S : PREVIEW_S;
-    this.synth.noteOff(ch, pitch, { time: audio().ctx.currentTime + this.clockOffset + length });
+    this.synth.noteOff(ch, pitch, {
+      time: audio().ctx.currentTime + this.clockOffset + length,
+    });
   }
 
   /** Bank select (melodic tracks only; the drum channel's kit is chosen by program alone) and program change. */
-  private setInstrument(ch: number, track: Track, program: number, bank = track.bank) {
-    if (track.kind !== 'drums') {
+  private setInstrument(
+    ch: number,
+    track: Track,
+    program: number,
+    bank = track.bank,
+  ) {
+    if (track.kind !== "drums") {
       this.synth.controllerChange(ch, 0, bank);
       this.synth.controllerChange(ch, 32, 0);
     }
@@ -215,7 +244,11 @@ export class SoundFontEngine implements SoundEngine {
   instruments(): Instrument[] {
     return this.synth.presetList
       .filter((p) => !p.isDrum && p.bankLSB === 0)
-      .map((p) => ({ program: p.program, bank: p.bankMSB, name: p.name.trim() || GM_PROGRAM_NAMES[p.program] }));
+      .map((p) => ({
+        program: p.program,
+        bank: p.bankMSB,
+        name: p.name.trim() || GM_PROGRAM_NAMES[p.program],
+      }));
   }
 
   stopAll() {

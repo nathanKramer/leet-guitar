@@ -17,7 +17,7 @@ export interface TimeSigChange extends TimeSig {
   bar: number;
 }
 
-export type TrackKind = 'guitar' | 'bass' | 'piano' | 'drums';
+export type TrackKind = "guitar" | "bass" | "piano" | "drums";
 
 export interface Track {
   id: ID;

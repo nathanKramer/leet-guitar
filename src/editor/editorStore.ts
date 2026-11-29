@@ -1,8 +1,8 @@
-import { useSyncExternalStore } from 'react';
-import type { BaseDuration } from '../model/durations';
-import type { ChannelMode } from '../midi/export';
-import type { Block } from '../model/arrange';
-import type { ID } from '../model/types';
+import { useSyncExternalStore } from "react";
+import type { BaseDuration } from "../model/durations";
+import type { ChannelMode } from "../midi/export";
+import type { Block } from "../model/arrange";
+import type { ID } from "../model/types";
 
 /**
  * The arrangement view's selection. `anchor` is where a Shift+arrow or drag selection grows from; `focus` is the
@@ -21,12 +21,12 @@ export const BARS_PER_ROW = [0.25, 0.5, 1, 2, 4, 8];
 export const PLAYBACK_SPEEDS = [1, 0.5, 0.25] as const;
 export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number];
 
-export type EntrySurface = 'fretboard' | 'piano';
+export type EntrySurface = "fretboard" | "piano";
 
 /** Local, per-user UI state. Never synced or persisted with the document. */
 export interface EditorState {
   /** Which view fills the main area: the note editor, or the bar-by-bar arrangement of all tracks. */
-  view: 'edit' | 'arrange';
+  view: "edit" | "arrange";
   /** Selected blocks (one track's bar) in the arrangement view. */
   arrSel: ArrangeSelection;
   trackId: ID;
@@ -77,7 +77,10 @@ export function createStore<T>(initial: T): Store<T> {
   return {
     get: () => state,
     set(patch) {
-      state = { ...state, ...(typeof patch === 'function' ? patch(state) : patch) };
+      state = {
+        ...state,
+        ...(typeof patch === "function" ? patch(state) : patch),
+      };
       listeners.forEach((fn) => fn());
     },
     subscribe(fn) {

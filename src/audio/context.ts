@@ -10,6 +10,6 @@ export function audio() {
     master.connect(comp).connect(ctx.destination);
     shared = { ctx, master };
   }
-  if (shared.ctx.state === 'suspended') void shared.ctx.resume();
+  if (shared.ctx.state === "suspended") void shared.ctx.resume();
   return shared;
 }

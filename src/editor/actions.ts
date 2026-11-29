@@ -1,17 +1,22 @@
 /** User-level actions shared by the toolbar, fretboard, timeline and keyboard shortcuts. */
-import * as cmd from '../model/commands';
-import { setTimeSig as setBarsTimeSig } from '../model/arrange';
-import { durationTicks, type BaseDuration } from '../model/durations';
-import { meter } from '../model/meter';
-import * as pans from '../model/pan';
-import { isStringed, TRACK_KINDS } from '../model/instruments';
-import { pitchName } from '../model/music';
-import { trackKindFor, type Instrument } from '../model/gm';
-import { spotForPitch, type Clip } from '../model/transfer';
-import type { ID, TimeSig, Track, TrackKind } from '../model/types';
-import { BARS_PER_ROW, type EditorState, type EntrySurface, type PlaybackSpeed } from './editorStore';
-import { rowLayout } from './rows';
-import { docStore, editor, player, saveCountIn, saveEntry } from '../session';
+import * as cmd from "../model/commands";
+import { setTimeSig as setBarsTimeSig } from "../model/arrange";
+import { durationTicks, type BaseDuration } from "../model/durations";
+import { meter } from "../model/meter";
+import * as pans from "../model/pan";
+import { isStringed, TRACK_KINDS } from "../model/instruments";
+import { pitchName } from "../model/music";
+import { trackKindFor, type Instrument } from "../model/gm";
+import { spotForPitch, type Clip } from "../model/transfer";
+import type { ID, TimeSig, Track, TrackKind } from "../model/types";
+import {
+  BARS_PER_ROW,
+  type EditorState,
+  type EntrySurface,
+  type PlaybackSpeed,
+} from "./editorStore";
+import { rowLayout } from "./rows";
+import { docStore, editor, player, saveCountIn, saveEntry } from "../session";
 
 let clipboard: Clip | null = null;
 
@@ -25,11 +30,12 @@ export function notify(message: string) {
   noticeTimer = setTimeout(() => editor.set({ notice: null }), NOTICE_MS);
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const song = () => docStore.getSong();
 const ed = () => editor.get();
-export const stepTicks = () => durationTicks(ed().base, ed().triplet, ed().dotted);
+export const stepTicks = () =>
+  durationTicks(ed().base, ed().triplet, ed().dotted);
 
 /** Selection filtered to notes that still exist (a collaborator may have deleted some). */
 export function liveSelection(): ID[] {
@@ -37,7 +43,11 @@ export function liveSelection(): ID[] {
   return ed().selection.filter((id) => notes[id]);
 }
 
-export function placeNote(string: number, fret: number, opts: { advance: boolean }) {
+export function placeNote(
+  string: number,
+  fret: number,
+  opts: { advance: boolean },
+) {
   const s = ed();
   const track = song().tracks[s.trackId];
   if (!track) return;
@@ -60,7 +70,10 @@ export function placeNote(string: number, fret: number, opts: { advance: boolean
   const stacked = selectedBefore.filter((sid) => notes[sid]);
   const stacking =
     (!opts.advance || s.chordMode) &&
-    stacked.every((sid) => notes[sid].trackId === s.trackId && notes[sid].start === s.cursor);
+    stacked.every(
+      (sid) =>
+        notes[sid].trackId === s.trackId && notes[sid].start === s.cursor,
+    );
   editor.set({
     selection: stacking ? [...stacked, id] : [id],
     cursorString: string,
@@ -88,19 +101,30 @@ export function placePitch(pitch: number, opts: { advance: boolean }) {
   // The same pitch already struck at the cursor: strike it again in the same place.
   const same = atCursor.find((n) => track.tuning[n.string] + n.fret === pitch);
   if (same) return placeNote(same.string, same.fret, opts);
-  const before = Math.max(-1, ...notes.filter((n) => n.start < s.cursor).map((n) => n.start));
-  const near = [...atCursor, ...notes.filter((n) => n.start === before)].map((n) => n.fret);
+  const before = Math.max(
+    -1,
+    ...notes.filter((n) => n.start < s.cursor).map((n) => n.start),
+  );
+  const near = [...atCursor, ...notes.filter((n) => n.start === before)].map(
+    (n) => n.fret,
+  );
   const blocked = new Set(atCursor.map((n) => n.string));
   // Every string taken: replace one rather than refuse.
-  const spot = spotForPitch(pitch, track, near, blocked) ?? spotForPitch(pitch, track, near);
-  if (!spot) return notify(`${pitchName(pitch)} is out of range for this ${track.kind}`);
+  const spot =
+    spotForPitch(pitch, track, near, blocked) ??
+    spotForPitch(pitch, track, near);
+  if (!spot)
+    return notify(`${pitchName(pitch)} is out of range for this ${track.kind}`);
   return placeNote(spot.string, spot.fret, opts);
 }
 
 /** Which surface enters notes on a track: the chosen one for pitched tracks, else the track's own. */
-export function entrySurface(track: Pick<Track, 'kind'>, entry: EntrySurface | null): EntrySurface | 'drums' {
-  if (track.kind === 'drums') return 'drums';
-  return entry ?? (track.kind === 'piano' ? 'piano' : 'fretboard');
+export function entrySurface(
+  track: Pick<Track, "kind">,
+  entry: EntrySurface | null,
+): EntrySurface | "drums" {
+  if (track.kind === "drums") return "drums";
+  return entry ?? (track.kind === "piano" ? "piano" : "fretboard");
 }
 
 export function setEntry(entry: EntrySurface) {
@@ -112,7 +136,7 @@ export function setFret(id: ID, fret: number) {
   const n = song().notes[id];
   const track = n && song().tracks[n.trackId];
   if (!track) return;
-  docStore.transact([{ t: 'patch', coll: 'notes', id, patch: { fret } }]);
+  docStore.transact([{ t: "patch", coll: "notes", id, patch: { fret } }]);
   player.preview(song(), n.trackId, track.tuning[n.string] + fret);
 }
 
@@ -122,7 +146,10 @@ export function moveCursorBars(bars: number) {
   editor.set((s) => {
     const bar = m.barAt(s.cursor);
     const target = Math.max(0, bar + bars);
-    const offset = Math.min(s.cursor - m.barStart(bar), m.barLength(target) - 1);
+    const offset = Math.min(
+      s.cursor - m.barStart(bar),
+      m.barLength(target) - 1,
+    );
     return { cursor: m.barStart(target) + offset };
   });
 }
@@ -135,7 +162,10 @@ export function moveCursorRow(dir: 1 | -1) {
   const rows = rowLayout(meter(song()), barsPerRow);
   const r = rows.of(cursor);
   const target = Math.max(0, r + dir);
-  const offset = Math.min(cursor - rows.start(r), rows.end(target) - rows.start(target) - 1);
+  const offset = Math.min(
+    cursor - rows.start(r),
+    rows.end(target) - rows.start(target) - 1,
+  );
   editor.set({ cursor: rows.start(target) + offset });
 }
 
@@ -143,7 +173,11 @@ export function moveCursorRow(dir: 1 | -1) {
  * Set the time signature from the cursor's bar: up to the next change, or with `last`, for bars up to `last` only
  * (later bars keep theirs). Only the bar lines move; the notes stay where they are.
  */
-export function setTimeSig(sig: TimeSig, first = meter(song()).barAt(ed().cursor), last?: number) {
+export function setTimeSig(
+  sig: TimeSig,
+  first = meter(song()).barAt(ed().cursor),
+  last?: number,
+) {
   const ops = setBarsTimeSig(song(), sig, first, last);
   if (!ops.length) return;
   docStore.transact(ops);
@@ -155,14 +189,20 @@ export function setTimeSig(sig: TimeSig, first = meter(song()).barAt(ed().cursor
  * Set the note value for new notes, and apply it to any selected notes. If the selected notes all end at the
  * cursor (e.g. a note just entered from the fretboard), the cursor moves with their end.
  */
-export function setDuration(base: BaseDuration, triplet = ed().triplet, dotted = ed().dotted && !triplet) {
+export function setDuration(
+  base: BaseDuration,
+  triplet = ed().triplet,
+  dotted = ed().dotted && !triplet,
+) {
   const ticks = durationTicks(base, triplet, dotted);
   editor.set({ base, triplet, dotted });
   const sel = liveSelection();
   if (!sel.length) return;
   const notes = sel.map((id) => song().notes[id]);
   const start = notes[0].start;
-  const followCursor = notes.every((n) => n.start === start && n.start + n.duration === ed().cursor);
+  const followCursor = notes.every(
+    (n) => n.start === start && n.start + n.duration === ed().cursor,
+  );
   docStore.transact(cmd.setDurations(song(), sel, ticks));
   if (followCursor) editor.set({ cursor: start + ticks });
 }
@@ -181,7 +221,9 @@ export function toggleDotted() {
  * if several notes start there), sounding it unless `silent`. Stepping onto empty space clears the selection.
  */
 export function stepCursor(dir: 1 | -1, silent = false) {
-  editor.set((s) => ({ cursor: meter(song()).step(s.cursor, stepTicks(), dir) }));
+  editor.set((s) => ({
+    cursor: meter(song()).step(s.cursor, stepTicks(), dir),
+  }));
   const { cursor, trackId } = ed();
   const here = cmd
     .notesInTrack(song(), trackId)
@@ -195,7 +237,12 @@ export function stepCursor(dir: 1 | -1, silent = false) {
  * Where a Shift+←/→ selection grows from. It lasts while the cursor stays where the last extension left it;
  * moving the cursor any other way (or switching track) starts a new one.
  */
-let extension: { anchor: number; cursor: number; trackId: ID; base: ID[] } | null = null;
+let extension: {
+  anchor: number;
+  cursor: number;
+  trackId: ID;
+  base: ID[];
+} | null = null;
 
 /**
  * Shift+←/→: step the cursor and select every note sounding anywhere between where the extension started and the
@@ -203,7 +250,11 @@ let extension: { anchor: number; cursor: number; trackId: ID; base: ID[] } | nul
  */
 export function extendSelection(dir: 1 | -1) {
   const { cursor: from, trackId } = ed();
-  if (!extension || extension.cursor !== from || extension.trackId !== trackId) {
+  if (
+    !extension ||
+    extension.cursor !== from ||
+    extension.trackId !== trackId
+  ) {
     extension = { anchor: from, cursor: from, trackId, base: liveSelection() };
   }
   const step = stepTicks();
@@ -215,14 +266,23 @@ export function extendSelection(dir: 1 | -1) {
     .filter((n) => n.start < hi && n.start + n.duration > lo)
     .map((n) => n.id);
   extension.cursor = cursor;
-  editor.set({ cursor, selection: [...new Set([...extension.base, ...inRange])] });
+  editor.set({
+    cursor,
+    selection: [...new Set([...extension.base, ...inRange])],
+  });
 }
 
 /** Zoom: step the number of bars per row (dir -1 = fewer bars, i.e. zoom in). */
 export function stepBarsPerRow(dir: 1 | -1) {
   editor.set((s) => {
     const i = BARS_PER_ROW.indexOf(s.barsPerRow);
-    const next = BARS_PER_ROW[Math.min(BARS_PER_ROW.length - 1, Math.max(0, (i < 0 ? BARS_PER_ROW.indexOf(4) : i) + dir))];
+    const next =
+      BARS_PER_ROW[
+        Math.min(
+          BARS_PER_ROW.length - 1,
+          Math.max(0, (i < 0 ? BARS_PER_ROW.indexOf(4) : i) + dir),
+        )
+      ];
     return { barsPerRow: next };
   });
 }
@@ -231,7 +291,10 @@ export function moveCursorString(delta: number) {
   const track = song().tracks[ed().trackId];
   if (!track) return;
   editor.set((s) => ({
-    cursorString: Math.min(track.tuning.length - 1, Math.max(0, s.cursorString + delta)),
+    cursorString: Math.min(
+      track.tuning.length - 1,
+      Math.max(0, s.cursorString + delta),
+    ),
   }));
 }
 
@@ -269,7 +332,13 @@ export function selectNote(id: ID) {
 export function previewNote(id: ID) {
   const n = song().notes[id];
   const track = n && song().tracks[n.trackId];
-  if (track) player.preview(song(), track.id, track.tuning[n.string] + n.fret, n.palmMute);
+  if (track)
+    player.preview(
+      song(),
+      track.id,
+      track.tuning[n.string] + n.fret,
+      n.palmMute,
+    );
 }
 
 /** Palm mute the selected guitar/bass notes, or unmute them if they all are already. */
@@ -277,7 +346,7 @@ export function togglePalmMute() {
   const sel = liveSelection();
   const ops = cmd.togglePalmMute(song(), sel);
   if (!ops.length) {
-    if (sel.length) notify('Palm muting is for guitar and bass notes.');
+    if (sel.length) notify("Palm muting is for guitar and bass notes.");
     return;
   }
   docStore.transact(ops);
@@ -285,7 +354,9 @@ export function togglePalmMute() {
 }
 
 export function selectAll() {
-  editor.set({ selection: cmd.notesInTrack(song(), ed().trackId).map((n) => n.id) });
+  editor.set({
+    selection: cmd.notesInTrack(song(), ed().trackId).map((n) => n.id),
+  });
 }
 
 export function copy() {
@@ -298,7 +369,7 @@ export function cut() {
 }
 
 export function paste() {
-  if (clipboard) placeAt(clipboard, ed().cursor, 'Pasted');
+  if (clipboard) placeAt(clipboard, ed().cursor, "Pasted");
 }
 
 /**
@@ -313,7 +384,7 @@ function placeAt(clip: Clip, at: number, verb: string) {
   const { ops, ids, placement } = cmd.pasteNotes(song(), clip, s.trackId, at);
   if (placement.refused) {
     notify(
-      clip.kind === 'drums'
+      clip.kind === "drums"
         ? `Drum hits can only go on a drum track.`
         : `Pitched notes can't go on a drum track.`,
     );
@@ -323,11 +394,13 @@ function placeAt(clip: Clip, at: number, verb: string) {
   const end = Math.max(...clip.notes.map((c) => c.offset + c.duration));
   editor.set({ selection: ids, cursor: at + end });
   const changes = [
-    placement.octaveShifted && `${plural(placement.octaveShifted, 'note')} moved by an octave to fit ${target.name}`,
+    placement.octaveShifted &&
+      `${plural(placement.octaveShifted, "note")} moved by an octave to fit ${target.name}`,
     placement.dropped &&
-      `${plural(placement.dropped, 'note')} left out (no room for ${placement.dropped === 1 ? 'it' : 'them'})`,
+      `${plural(placement.dropped, "note")} left out (no room for ${placement.dropped === 1 ? "it" : "them"})`,
   ].filter(Boolean);
-  if (changes.length) notify(`${verb} ${plural(ids.length, 'note')}: ${changes.join('; ')}.`);
+  if (changes.length)
+    notify(`${verb} ${plural(ids.length, "note")}: ${changes.join("; ")}.`);
 }
 
 /** Save the selected notes as a named pattern. Returns whether one was saved. */
@@ -349,8 +422,9 @@ export function insertPattern(id: ID) {
   const pattern = song().patterns[id];
   if (!pattern) return;
   const { playhead, cursor } = ed();
-  const at = playhead === null ? cursor : meter(song()).round(playhead, stepTicks());
-  placeAt(pattern, at, 'Inserted');
+  const at =
+    playhead === null ? cursor : meter(song()).round(playhead, stepTicks());
+  placeAt(pattern, at, "Inserted");
 }
 
 export function deletePattern(id: ID) {
@@ -391,7 +465,10 @@ export function setSpeed(speed: PlaybackSpeed) {
   const { playing, playhead, countBeat } = ed();
   if (!playing) return;
   // Mid count-in, start the count again at the new speed; otherwise carry on without one.
-  startPlayback(countBeat ? ed().cursor : Math.floor(playhead ?? ed().cursor), countBeat !== null);
+  startPlayback(
+    countBeat ? ed().cursor : Math.floor(playhead ?? ed().cursor),
+    countBeat !== null,
+  );
 }
 
 export function stop() {
@@ -416,7 +493,11 @@ export function redo() {
 export function selectTrack(trackId: ID) {
   if (trackId === ed().trackId) return;
   const track = song().tracks[trackId];
-  editor.set({ trackId, selection: [], cursorString: track ? TRACK_KINDS[track.kind].homeLane : 0 });
+  editor.set({
+    trackId,
+    selection: [],
+    cursorString: track ? TRACK_KINDS[track.kind].homeLane : 0,
+  });
 }
 
 export function addTrack(kind: TrackKind) {
@@ -427,18 +508,28 @@ export function addTrack(kind: TrackKind) {
 
 /** Add a track for an instrument: guitars and basses get a fretboard, everything else a piano roll. */
 export function addInstrumentTrack(instrument: Instrument) {
-  const { ops, id } = cmd.addTrack(song(), trackKindFor(instrument.program), instrument);
+  const { ops, id } = cmd.addTrack(
+    song(),
+    trackKindFor(instrument.program),
+    instrument,
+  );
   docStore.transact(ops);
   selectTrack(id);
 }
 
 /** Change a track's instrument. A track still named after its old instrument (or its kind) takes the new name. */
-export function setInstrument(trackId: ID, instrument: Instrument, oldName: string | undefined) {
+export function setInstrument(
+  trackId: ID,
+  instrument: Instrument,
+  oldName: string | undefined,
+) {
   const track = song().tracks[trackId];
   if (!track) return;
   const ops = cmd.setTrackProgram(trackId, instrument.program, instrument.bank);
-  const autoNamed = track.name === oldName || track.name === TRACK_KINDS[track.kind].label;
-  if (autoNamed && track.kind === 'piano') ops.push(...cmd.renameTrack(trackId, instrument.name));
+  const autoNamed =
+    track.name === oldName || track.name === TRACK_KINDS[track.kind].label;
+  if (autoNamed && track.kind === "piano")
+    ops.push(...cmd.renameTrack(trackId, instrument.name));
   docStore.transact(ops);
 }
 
@@ -453,7 +544,9 @@ export function setPan(trackId: ID, pan: number) {
   if (!song().tracks[trackId]) return;
   const bar = cursorBar();
   const from = pans.panStart(song(), trackId, bar);
-  docStore.transact(pans.setPanAt(song(), trackId, bar, pan), { coalesce: `pan:${trackId}:${from}` });
+  docStore.transact(pans.setPanAt(song(), trackId, bar, pan), {
+    coalesce: `pan:${trackId}:${from}`,
+  });
 }
 
 /** Start a new pan for a track at the cursor's bar, which then holds until the track's next change. */
@@ -470,7 +563,9 @@ export function removePanChange(trackId: ID, bar: number) {
 /** Set a track's mixer level (0 to 1). A slider drag makes one undo step. */
 export function setVolume(trackId: ID, volume: number) {
   if (!song().tracks[trackId]) return;
-  docStore.transact(cmd.setTrackVolume(trackId, volume), { coalesce: `volume:${trackId}` });
+  docStore.transact(cmd.setTrackVolume(trackId, volume), {
+    coalesce: `volume:${trackId}`,
+  });
 }
 
 export function deleteTrack(trackId: ID) {
@@ -485,7 +580,8 @@ export function renameTrack(trackId: ID, name: string) {
   if (trimmed) docStore.transact(cmd.renameTrack(trackId, trimmed));
 }
 
-const toggled = (list: ID[], id: ID) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+const toggled = (list: ID[], id: ID) =>
+  list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 
 export function toggleMute(trackId: ID) {
   editor.set((s) => ({ mutedTracks: toggled(s.mutedTracks, trackId) }));
@@ -504,7 +600,10 @@ export function toggleSolo(trackId: ID, exclusive = false) {
 /** Whether a track is heard: not muted, and soloed if any track is (mute wins over solo). */
 export function isAudible(trackId: ID, s: EditorState = ed()) {
   const solos = s.soloTracks.filter((id) => song().tracks[id]);
-  return !s.mutedTracks.includes(trackId) && (!solos.length || solos.includes(trackId));
+  return (
+    !s.mutedTracks.includes(trackId) &&
+    (!solos.length || solos.includes(trackId))
+  );
 }
 
 /** Move the selected notes in time and pitch together (timeline drag). */
@@ -523,10 +622,14 @@ export function setTuning(trackId: ID, tuning: number[]) {
   if (!ops.length) return;
   docStore.transact(ops);
   const track = song().tracks[trackId];
-  if (track) editor.set((s) => ({ cursorString: Math.min(s.cursorString, track.tuning.length - 1) }));
+  if (track)
+    editor.set((s) => ({
+      cursorString: Math.min(s.cursorString, track.tuning.length - 1),
+    }));
   const parts = [
-    moved && `${plural(moved, 'note')} moved to another string`,
-    removed && `${plural(removed, 'note')} removed (no other string could play ${removed === 1 ? 'it' : 'them'})`,
+    moved && `${plural(moved, "note")} moved to another string`,
+    removed &&
+      `${plural(removed, "note")} removed (no other string could play ${removed === 1 ? "it" : "them"})`,
   ].filter(Boolean);
-  if (parts.length) notify(`Removed a string: ${parts.join('; ')}.`);
+  if (parts.length) notify(`Removed a string: ${parts.join("; ")}.`);
 }

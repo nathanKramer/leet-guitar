@@ -30,7 +30,9 @@ export class Awareness {
 
   setLocal(patch: Partial<PeerState>) {
     const next = { ...this.localState, ...patch };
-    const changed = (Object.keys(patch) as Array<keyof PeerState>).some((k) => next[k] !== this.localState[k]);
+    const changed = (Object.keys(patch) as Array<keyof PeerState>).some(
+      (k) => next[k] !== this.localState[k],
+    );
     if (!changed) return;
     this.localState = next;
     this.localListeners.forEach((fn) => fn(next));

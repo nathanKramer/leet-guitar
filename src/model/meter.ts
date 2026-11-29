@@ -3,10 +3,10 @@
  * can change it, and a change holds until the next one (as in written music). Everything that turns ticks into
  * bars or bars into ticks goes through a Meter, since bars can differ in length.
  */
-import type { Op } from './crdt';
-import { PPQ } from './durations';
-import { META_ID } from './materialize';
-import type { Song, TimeSig, TimeSigChange } from './types';
+import type { Op } from "./crdt";
+import { PPQ } from "./durations";
+import { META_ID } from "./materialize";
+import type { Song, TimeSig, TimeSigChange } from "./types";
 
 /** A run of bars that share a time signature, starting at bar `bar` (tick `tick`). */
 interface Segment {
@@ -17,7 +17,8 @@ interface Segment {
   len: number;
 }
 
-export const sameSig = (a: TimeSig, b: TimeSig) => a.beatsPerBar === b.beatsPerBar && a.beatUnit === b.beatUnit;
+export const sameSig = (a: TimeSig, b: TimeSig) =>
+  a.beatsPerBar === b.beatsPerBar && a.beatUnit === b.beatUnit;
 export const sigLabel = (s: TimeSig) => `${s.beatsPerBar}/${s.beatUnit}`;
 export const sigBeatTicks = (s: TimeSig) => (PPQ * 4) / s.beatUnit;
 export const sigBarTicks = (s: TimeSig) => s.beatsPerBar * sigBeatTicks(s);
@@ -30,12 +31,21 @@ export class Meter {
 
   /** `changes` need not be sorted; changes at bar 0 or that repeat the previous signature are ignored. */
   constructor(first: TimeSig, changes: Iterable<TimeSigChange> = []) {
-    const segs: Segment[] = [{ bar: 0, tick: 0, sig: pick(first), len: sigBarTicks(first) }];
-    const sorted = [...changes].filter((c) => Number.isInteger(c.bar) && c.bar > 0).sort((a, b) => a.bar - b.bar);
+    const segs: Segment[] = [
+      { bar: 0, tick: 0, sig: pick(first), len: sigBarTicks(first) },
+    ];
+    const sorted = [...changes]
+      .filter((c) => Number.isInteger(c.bar) && c.bar > 0)
+      .sort((a, b) => a.bar - b.bar);
     for (const c of sorted) {
       const prev = segs[segs.length - 1];
       if (c.bar === prev.bar || sameSig(c, prev.sig)) continue;
-      segs.push({ bar: c.bar, tick: prev.tick + (c.bar - prev.bar) * prev.len, sig: pick(c), len: sigBarTicks(c) });
+      segs.push({
+        bar: c.bar,
+        tick: prev.tick + (c.bar - prev.bar) * prev.len,
+        sig: pick(c),
+        len: sigBarTicks(c),
+      });
     }
     this.segs = segs;
   }
@@ -50,13 +60,15 @@ export class Meter {
 
   private segForBar(bar: number): Segment {
     let lo = 0;
-    for (let i = 1; i < this.segs.length && this.segs[i].bar <= bar; i++) lo = i;
+    for (let i = 1; i < this.segs.length && this.segs[i].bar <= bar; i++)
+      lo = i;
     return this.segs[lo];
   }
 
   private segForTick(tick: number): Segment {
     let lo = 0;
-    for (let i = 1; i < this.segs.length && this.segs[i].tick <= tick; i++) lo = i;
+    for (let i = 1; i < this.segs.length && this.segs[i].tick <= tick; i++)
+      lo = i;
     return this.segs[lo];
   }
 
@@ -110,7 +122,10 @@ export class Meter {
     const t = Math.max(0, tick);
     const bar = this.barAt(t);
     const start = this.barStart(bar);
-    return Math.min(this.barStart(bar + 1), start + Math.round((t - start) / step) * step);
+    return Math.min(
+      this.barStart(bar + 1),
+      start + Math.round((t - start) / step) * step,
+    );
   }
 
   /**
@@ -121,19 +136,25 @@ export class Meter {
     if (dir > 0) {
       const bar = this.barAt(tick);
       const start = this.barStart(bar);
-      return Math.min(this.barStart(bar + 1), start + (Math.floor((tick - start) / step) + 1) * step);
+      return Math.min(
+        this.barStart(bar + 1),
+        start + (Math.floor((tick - start) / step) + 1) * step,
+      );
     }
     if (tick <= 0) return 0;
     return this.snap(tick - 1, step);
   }
 }
 
-const pick = (s: TimeSig): TimeSig => ({ beatsPerBar: s.beatsPerBar, beatUnit: s.beatUnit });
+const pick = (s: TimeSig): TimeSig => ({
+  beatsPerBar: s.beatsPerBar,
+  beatUnit: s.beatUnit,
+});
 
 const cache = new WeakMap<object, Meter>();
 
 /** The song's meter (cached per song snapshot). */
-export function meter(song: Pick<Song, 'meta' | 'timeSigs'>): Meter {
+export function meter(song: Pick<Song, "meta" | "timeSigs">): Meter {
   let m = cache.get(song);
   if (!m) {
     m = new Meter(song.meta, Object.values(song.timeSigs ?? {}));
@@ -154,16 +175,25 @@ export function barSigs(m: Meter, count: number): TimeSig[] {
 export function timeSigOps(song: Song, sigs: TimeSig[]): Op[] {
   const ops: Op[] = [];
   if (!sigs.length) return ops;
-  if (!sameSig(sigs[0], song.meta)) ops.push({ t: 'patch', coll: 'meta', id: META_ID, patch: { ...pick(sigs[0]) } });
+  if (!sameSig(sigs[0], song.meta))
+    ops.push({
+      t: "patch",
+      coll: "meta",
+      id: META_ID,
+      patch: { ...pick(sigs[0]) },
+    });
   const want = new Map<string, TimeSigChange>();
   for (let b = 1; b < sigs.length; b++) {
-    if (!sameSig(sigs[b], sigs[b - 1])) want.set(timeSigId(b), { bar: b, ...pick(sigs[b]) });
+    if (!sameSig(sigs[b], sigs[b - 1]))
+      want.set(timeSigId(b), { bar: b, ...pick(sigs[b]) });
   }
   const have = song.timeSigs ?? {};
-  for (const id of Object.keys(have)) if (!want.has(id)) ops.push({ t: 'del', coll: 'timeSigs', id });
+  for (const id of Object.keys(have))
+    if (!want.has(id)) ops.push({ t: "del", coll: "timeSigs", id });
   for (const [id, c] of want) {
     const old = have[id];
-    if (!old || old.bar !== c.bar || !sameSig(old, c)) ops.push({ t: 'put', coll: 'timeSigs', id, value: { ...c } });
+    if (!old || old.bar !== c.bar || !sameSig(old, c))
+      ops.push({ t: "put", coll: "timeSigs", id, value: { ...c } });
   }
   return ops;
 }
